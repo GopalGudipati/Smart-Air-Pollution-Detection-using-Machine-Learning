@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Enter a city and date only — the system fetches CPCB/OpenAQ/CAMS air-quality data itself and reports the AQI, category, pollutants, weather and ML prediction.">
+  <title>Air Quality Lookup — City + Date</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0b2239; color: #eaf2f8; margin: 0; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
+    a { color: #7fd4ff; }
+    select, input[type="date"], button { font-size: 16px; padding: 8px 10px; margin: 4px 6px 12px 0; border-radius: 4px; }
+    button { background: #117a65; color: white; border: 0; cursor: pointer; }
+    .card { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 18px 22px; margin-top: 18px; overflow-x: auto; }
+    .big { font-size: 44px; font-weight: bold; color: #ffb347; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .stat { background: rgba(255,255,255,0.07); border-radius: 8px; padding: 12px 16px; }
+    .stat b { display: block; font-size: 22px; color: #ffb347; margin-top: 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border-bottom: 1px solid rgba(255,255,255,0.18); padding: 6px 8px; text-align: left; }
+    .note { color: #bcd3e6; font-size: 14px; }
+    .warn { color: #ffd166; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">Home</a> &middot; <a href="/forecast">Forecast</a> &middot; <a href="/live">Live Dashboard</a> &middot; <a href="/prediction">Manual entry (Level 1)</a></p>
+  <h1>Air Quality Lookup</h1>
+  <p>Just pick a <strong>location</strong> and a <strong>date</strong> — the system fetches the data itself
+     (CPCB measured snapshot/OpenAQ stations when available, otherwise the CAMS model archive or forecast,
+     always labelled) and reports the AQI, category, pollutants, weather and the ML model's prediction.</p>
+
+  <form method="post" action="{{ url_for('lookup') }}">
+    <label for="city">Location</label>
+    <select name="city" id="city">
+      {% for c in cities %}
+      <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+    <label for="date">Date</label>
+    <input type="date" id="date" name="date" value="{{ selected_date }}" required>
+    <button type="submit">Get Air Quality</button>
+  </form>
+
+  {% if msg %}<p class="warn"><strong>{{ msg }}</strong></p>{% endif %}
+
+  {% if result %}
+  <div class="card">
+    <div><span class="big">{{ result.aqi }}</span> &mdash; {{ result.category }} AQI
+         ({{ result.city }}, {{ result.date }})</div>
+    <p>Dominant pollutant: <strong>{{ result.dominant }}</strong><br>
+       {{ result.advisory }}</p>
+    <p class="note">Data source: <strong>{{ result.source_label }}</strong>
+       {% if result.stations_reporting %} &middot; {{ result.stations_reporting }} station(s) measurable that day{% endif %}
+       &middot; {{ result.hours }} hour(s) of data.</p>
+    {% if result.ml_category %}
+    <p>ML model (Level-1 classifier) predicted category from the same pollutants:
+       <strong>{{ result.ml_category }}</strong>
+       {% if result.ml_agrees %} — agrees with the computed NAQI.{% else %} — differs from the computed NAQI (model excludes PM2.5 by design).{% endif %}</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Pollutants ({{ result.date }})</h2>
+    <table>
+      <tr><th>Pollutant</th><th>Value</th><th>Unit</th></tr>
+      {% for name, value, unit in result.pollutants %}
+      <tr><td>{{ name }}</td><td>{{ value }}</td><td>{{ unit }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if result.weather %}
+  <div class="card">
+    <h2>Weather that day (ERA5)</h2>
+    <div class="grid">
+      {% if result.weather.temp_c is defined %}<div class="stat">Temperature<b>{{ result.weather.temp_c }} °C</b></div>{% endif %}
+      {% if result.weather.humidity_pct is defined %}<div class="stat">Humidity<b>{{ result.weather.humidity_pct }} %</b></div>{% endif %}
+      {% if result.weather.wind_speed_kph is defined %}<div class="stat">Wind<b>{{ result.weather.wind_speed_kph }} km/h</b></div>{% endif %}
+      {% if result.weather.pressure_hpa is defined %}<div class="stat">Pressure<b>{{ result.weather.pressure_hpa }} hPa</b></div>{% endif %}
+      {% if result.weather.precipitation_mm is defined %}<div class="stat">Rain<b>{{ result.weather.precipitation_mm }} mm</b></div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <p>See today's live conditions on the <a href="/live?city={{ result.city }}">Live Dashboard</a>,
+       or future forecasts on the <a href="/forecast">Forecast page</a>.</p>
+  </div>
+  {% endif %}
+</main>
+</body>
+</html>

@@ -49,7 +49,32 @@ def load_saved_pipeline():
 
 @webapp.route("/")
 def index():
-    return render_template("index.html")
+    from forecasting.cities import FORECAST_CITIES
+    today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+    return render_template("index.html", cities=FORECAST_CITIES, today_date=today_str)
+
+
+@webapp.route("/lookup", methods=["GET", "POST"])
+def lookup():
+    """Level 3.21: the simple path -- user gives only city + date, system fetches everything."""
+    from forecasting.cities import FORECAST_CITIES
+    from forecasting.lookup import build_lookup
+
+    today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+    city = request.values.get("city", "Delhi")
+    date_str = request.values.get("date", today_str)
+    if city not in FORECAST_CITIES:
+        city = "Delhi"
+    if request.method != "POST":
+        return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+                               selected_date=date_str)
+    try:
+        result = build_lookup(city, date_str)
+    except (ValueError, LookupError) as exc:
+        return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+                               selected_date=date_str, msg=str(exc))
+    return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+                           selected_date=date_str, result=result)
 
 
 @webapp.route("/load", methods=["GET", "POST"])

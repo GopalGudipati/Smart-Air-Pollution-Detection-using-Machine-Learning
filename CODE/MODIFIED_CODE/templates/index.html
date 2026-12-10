@@ -90,7 +90,13 @@
 							<h1>DETECTING AIR POLLUTION</h1>
 							<h2>With the help of Machine Learning</h2>
 							<p>
-								<a href="/load" class="btn btn-primary btn-lg">Get Started</a>
+								<form action="/lookup" method="post" style="display:inline-block;">
+									<select name="city" aria-label="City" style="height:46px; border-radius:6px; padding:0 10px; color:#111;">
+										{% for c in cities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+									</select>
+									<input type="date" name="date" value="{{ today_date }}" required aria-label="Date" style="height:46px; border-radius:6px; padding:0 10px; color:#111;">
+									<button type="submit" class="btn btn-primary btn-lg">Get Air Quality</button>
+								</form>
 <!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
 						</div>
 					</div>
