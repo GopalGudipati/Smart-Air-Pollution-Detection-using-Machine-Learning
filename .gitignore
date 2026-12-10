@@ -11,4 +11,5 @@ catboost_info/
 *.log
 .env
 **/data/cache/
+live_out.html
 Thumbs.db
