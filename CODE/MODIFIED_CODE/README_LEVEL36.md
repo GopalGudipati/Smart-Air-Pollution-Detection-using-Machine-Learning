@@ -45,11 +45,19 @@ holdout for the previous model, then joins training.
 - Endpoints (v3 only, verified vs live OpenAPI spec): `GET /v3/locations?coordinates=&radius=&iso=IN&parameters_id=2`, `GET /v3/locations/{id}/latest`, `GET /v3/sensors/{id}/hours?datetime_from=&datetime_to=`, header `X-API-Key`. Caps: 3 location pages, nearest 30 locations for history.
 - Units: per-sensor units honoured — µg/m³ passes through; ppm/ppb gases converted to µg/m³ via molar mass (24.45 L/mol); CO converted µg→mg for NAQI.
 
-**Without a key (current state of this machine):** the `/live` card shows setup instructions,
-`/forecast?mode=openaq` returns the same instructions instead of crashing (tested), and all
-parsing/conversion logic is covered by mock tests: `python -m unittest tests.test_openaq -v` (8 tests, no network).
-The live API path itself therefore remains **unverified until a real key is supplied** — by design,
-no key is ever embedded in this repo.
+**Verified live with a real key (2026-12-10):** the project's key was supplied via `.env`
+(gitignored; `.env.example` kept as placeholder — never put a real key in a tracked file).
+Delhi `/live` returned 12 fresh stations (latest readings 09:45–11:30 UTC that day, e.g.
+Talkatora Garden PM2.5 68.5 AQI 129 Moderate; R K Puram PM2.5 201 AQI 363 Very Poor), and
+`/forecast?mode=openaq` forecast Delhi from the 16:00 IST measured origin (AQI 287) to
+**233.2 Poor at +24h**. Two real-world defects found and fixed during this test:
+(1) `/latest` returns years-old readings for retired locations — now filtered to readings
+within 24h (checked on both `datetimeLast` and the actual latest timestamps), duplicates by
+station name collapsed; (2) sequential sensor fetching took 224s for one forecast — now
+8-worker parallel (21s; `/live` 17s → 8s). Hourly values can revise as late station data
+arrives, so re-fetching the same origin hour later may give a slightly different AQI.
+Without a key the UI shows setup instructions instead of crashing (also tested), and parsing/
+conversion logic is covered by 9 mock unit tests: `python -m unittest tests.test_openaq -v`.
 
 ## Files
 - `forecasting/retrain_extended.py`, `models_forecast/forecast_model_h24_extended.joblib`, `models_forecast/extended_evaluation.json`

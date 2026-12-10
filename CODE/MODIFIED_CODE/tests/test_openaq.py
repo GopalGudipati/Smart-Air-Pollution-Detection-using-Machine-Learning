@@ -18,6 +18,7 @@ LOCATIONS_PAYLOAD = {
         "id": 8118, "name": "Anand Vihar", "locality": "Delhi", "timezone": "Asia/Kolkata",
         "country": {"id": 9, "code": "IN", "name": "India"},
         "coordinates": {"latitude": 28.65, "longitude": 77.28}, "distance": 1234,
+        "datetimeLast": {"utc": "2026-12-10T10:00:00Z", "local": "2026-12-10T15:30:00+05:30"},
         "sensors": [
             {"id": 101, "name": "pm25 µg/m³", "parameter": {"id": 2, "name": "pm25", "units": "µg/m³"}},
             {"id": 102, "name": "no2 ppm", "parameter": {"id": 7, "name": "no2", "units": "ppm"}},
@@ -43,6 +44,7 @@ class TestParsing(unittest.TestCase):
     def test_parse_locations_and_sensors(self):
         df = openaq.parse_locations(LOCATIONS_PAYLOAD)
         self.assertEqual(len(df), 1)
+        self.assertEqual(df.iloc[0]["datetime_last_utc"], "2026-12-10T10:00:00Z")
         sensors = openaq.relevant_sensors(df.iloc[0].to_dict())
         self.assertEqual([s["aqi_name"] for s in sensors], ["PM2.5", "NO2", "CO"])
 
@@ -71,6 +73,15 @@ class TestParsing(unittest.TestCase):
         aqi, category, dominant = openaq._aqi_from_medians({"PM2.5": 30.0, "CO": 2000.0})
         self.assertEqual(category, "Satisfactory")
         self.assertEqual(dominant, "CO")
+
+
+class TestFreshness(unittest.TestCase):
+    def test_stale_location_rejected(self):
+        from datetime import datetime, timedelta, timezone
+        cutoff = datetime(2026, 12, 10, tzinfo=timezone.utc) - timedelta(hours=24)
+        self.assertFalse(openaq.location_is_fresh("2018-02-21T16:45:00Z", cutoff))
+        self.assertTrue(openaq.location_is_fresh("2026-12-10T10:30:00Z", cutoff))
+        self.assertTrue(openaq.location_is_fresh(None, cutoff))  # unknown -> keep
 
 
 class TestNotConfigured(unittest.TestCase):

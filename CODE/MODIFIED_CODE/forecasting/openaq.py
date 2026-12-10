@@ -24,6 +24,7 @@ nearest 30 locations per city for hourly history, latest-table up to 12.
 """
 import os
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -102,13 +103,36 @@ def parse_locations(payload):
     rows = []
     for loc in payload.get("results", []):
         coords = loc.get("coordinates") or {}
+        last = loc.get("datetimeLast") or {}
         rows.append({
-            "location_id": loc.get("id"), "name": loc.get("name"), "locality": loc.get("locality"),
+            "location_id": loc.get("id"), "name": loc.get("name"),
+            "locality": loc.get("locality") or "",
             "latitude": coords.get("latitude"), "longitude": coords.get("longitude"),
             "distance_m": loc.get("distance"),
+            "datetime_last_utc": last.get("utc") if isinstance(last, dict) else last,
             "sensors": loc.get("sensors", []),
         })
     return pd.DataFrame(rows)
+
+
+def location_is_fresh(datetime_last_utc, cutoff):
+    """True if a location's last-ever reading is at/after cutoff (or unknown -> keep).
+
+    OpenAQ's /latest returns a location's most recent reading *ever*, which for
+    retired stations can be years old (observed: 2016/2018/2020 in Delhi search
+    results). Freshness filtering is therefore essential for anything labelled
+    "live". Unknown timestamps are kept (the hourly query will simply be empty
+    for a dead sensor).
+    """
+    if not datetime_last_utc:
+        return True
+    try:
+        ts = pd.Timestamp(datetime_last_utc)
+    except (TypeError, ValueError):
+        return True
+    if ts.tzinfo is None:
+        ts = ts.tz_localize("UTC")
+    return ts >= pd.Timestamp(cutoff).tz_convert("UTC") if pd.Timestamp(cutoff).tzinfo else ts >= pd.Timestamp(cutoff, tz="UTC")
 
 
 def relevant_sensors(location_row):
@@ -189,31 +213,55 @@ def fetch_city_locations(city, pages=3, radius_m=25000):
     return locations.reset_index(drop=True)
 
 
-def fetch_city_latest_table(city, max_locations=12):
-    """Latest measured values per location near a city: [{location, locality, parameters{...}, aqi...}]."""
+def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
+    """Latest measured values per *fresh* location near a city.
+
+    Only locations whose readings are within `fresh_hours` of now are returned
+    (checked on both the location's datetimeLast and the actual latest
+    timestamps), duplicates by station name are collapsed keeping the freshest,
+    so retired stations with years-old "latest" values never appear as live.
+    """
+    from datetime import timedelta as _td
+    cutoff = datetime.now(timezone.utc) - _td(hours=fresh_hours)
     locations = fetch_city_locations(city)
-    rows = []
-    for _, loc in locations.head(max_locations).iterrows():
+    # Cheap pre-filter (no network): fresh by datetimeLast and has NAQI sensors.
+    candidates = []
+    for _, loc in locations.iterrows():
+        if len(candidates) >= max_locations * 3:
+            break
+        if location_is_fresh(loc.get("datetime_last_utc"), cutoff) and relevant_sensors(loc):
+            candidates.append(loc.to_dict())
+
+    def _fetch_one(loc):
         sensors = relevant_sensors(loc)
-        if not sensors:
-            continue
         by_id = {s["sensor_id"]: s for s in sensors}
         try:
             payload = _get(f"/locations/{int(loc['location_id'])}/latest", {"limit": 100})
         except Exception:
-            continue
+            return None
         latest = parse_latest(payload, by_id)
         if not latest:
-            continue
+            return None
+        stamps = [r["datetime_utc"] for r in latest if r.get("datetime_utc")]
+        if stamps and not location_is_fresh(max(stamps), cutoff):
+            return None
         medians = {r["aqi_name"]: r["value_ugm3"] for r in latest if r["value_ugm3"] is not None}
         aqi, category, dominant = _aqi_from_medians(medians)
-        rows.append({
-            "location": loc["name"], "locality": loc["locality"],
-            "datetime_utc": latest[0]["datetime_utc"],
+        return {
+            "location": loc["name"], "locality": loc.get("locality") or city,
+            "datetime_utc": max(stamps) if stamps else None,
             "parameters": {k: (round(v, 2) if v is not None else None) for k, v in medians.items()},
             "aqi": aqi, "category": category, "dominant": dominant,
-        })
-    return rows
+        }
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        collected = [row for row in pool.map(_fetch_one, candidates) if row is not None]
+    best_by_name = {}
+    for row in collected:
+        prev = best_by_name.get(row["location"])
+        if prev is None or (row["datetime_utc"] or "") > (prev["datetime_utc"] or ""):
+            best_by_name[row["location"]] = row
+    return list(best_by_name.values())[:max_locations]
 
 
 def build_openaq_frame(city, days=14, max_locations=30):
@@ -228,20 +276,35 @@ def build_openaq_frame(city, days=14, max_locations=30):
         raise RuntimeError(f"OpenAQ returned no locations within 25 km of {city}.")
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=days)
+    if "datetime_last_utc" in locations.columns:
+        fresh_mask = locations["datetime_last_utc"].map(lambda v: location_is_fresh(v, start))
+        if fresh_mask.any():
+            locations = locations[fresh_mask].reset_index(drop=True)
     fmt = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
-    per_param = {name: [] for name in PARAM_MAP.values()}  # aqi_name -> list of (Timestamp, value, location_id)
+    per_param = {name: [] for name in PARAM_MAP.values()}
+    tasks = []
     for _, loc in locations.head(max_locations).iterrows():
         for sensor in relevant_sensors(loc):
-            try:
-                payload = _get(f"/sensors/{int(sensor['sensor_id'])}/hours", {
-                    "datetime_from": fmt(start), "datetime_to": fmt(now), "limit": 1000, "page": 1})
-            except Exception:
-                continue
-            series = parse_hourly(payload, sensor["parameter"], sensor["units"])
-            if series.empty:
-                continue
-            series["location_id"] = loc["location_id"]
-            per_param[sensor["aqi_name"]].append(series)
+            tasks.append((loc["location_id"], sensor))
+
+    def _fetch_sensor(task):
+        location_id, sensor = task
+        try:
+            payload = _get(f"/sensors/{int(sensor['sensor_id'])}/hours", {
+                "datetime_from": fmt(start), "datetime_to": fmt(now), "limit": 1000, "page": 1})
+        except Exception:
+            return sensor["aqi_name"], None
+        series = parse_hourly(payload, sensor["parameter"], sensor["units"])
+        if series.empty:
+            return sensor["aqi_name"], None
+        series = series.assign(location_id=location_id)
+        return sensor["aqi_name"], series
+
+    # Sequential fetching took ~4 min for Delhi; 8 workers keeps order deterministic via map().
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for aqi_name, series in pool.map(_fetch_sensor, tasks):
+            if series is not None:
+                per_param[aqi_name].append(series)
     hourly_rows = {}
     station_counts = {}
     for aqi_name, frames in per_param.items():
