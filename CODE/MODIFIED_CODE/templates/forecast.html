@@ -45,6 +45,14 @@
       <option value="live" {% if selected_mode == 'live' %}selected{% endif %}>Live CAMS today (experimental)</option>
       <option value="openaq" {% if selected_mode == 'openaq' %}selected{% endif %}>OpenAQ stations live (needs API key)</option>
     </select>
+    <label for="group">Health profile</label>
+    <select name="group" id="group">
+      <option value="general" {% if selected_group == 'general' %}selected{% endif %}>General</option>
+      <option value="asthma" {% if selected_group == 'asthma' %}selected{% endif %}>Asthma</option>
+      <option value="heart" {% if selected_group == 'heart' %}selected{% endif %}>Heart condition</option>
+      <option value="elderly" {% if selected_group == 'elderly' %}selected{% endif %}>Elderly</option>
+      <option value="children" {% if selected_group == 'children' %}selected{% endif %}>Children</option>
+    </select>
     <button type="submit">Forecast</button>
   </form>
   <p class="note">{{ mode_note }}</p>
@@ -62,6 +70,20 @@
     {% if chart_svg %}{{ chart_svg|safe }}{% endif %}
     <p class="note">{{ mode_note }}</p>
   </div>
+
+  {% if cities_table %}
+  <div class="card">
+    <h2>All cities &mdash; blended +{{ horizon }}h forecast ({{ selected_mode }} mode)</h2>
+    <table>
+      <tr><th>#</th><th>City</th><th>Origin</th><th>Current AQI</th><th>Predicted AQI</th><th>Category</th></tr>
+      {% for r in cities_table %}
+      <tr><td>{{ loop.index }}</td><td>{{ r.city }}</td><td>{{ r.origin_time }}</td>
+          <td>{{ r.current_aqi }}</td><td><strong>{{ r.predicted_aqi }}</strong></td><td>{{ r.category }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="note">Ranked highest first. Same blended model as above; dataset/snapshot modes only.</p>
+  </div>
+  {% endif %}
 
   <div class="card">
     <h2>Last 24 observed hours ({{ selected_city }})</h2>

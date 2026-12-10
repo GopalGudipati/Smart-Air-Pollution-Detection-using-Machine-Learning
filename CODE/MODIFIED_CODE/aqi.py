@@ -9,6 +9,24 @@ Concentration units: ug/m3 for PM2.5/PM10/NO2/SO2/O3/NH3, mg/m3 for CO.
 
 CATEGORIES = ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor", "Severe"]
 
+SENSITIVE_GROUPS = ["general", "asthma", "heart", "elderly", "children"]
+
+_GROUP_NOTES = {
+    "general": "",
+    "asthma": "Asthma: keep your reliever inhaler handy and avoid outdoor exertion when readings spike. ",
+    "heart": "Heart condition: avoid heavy outdoor exertion and take breaks in clean indoor air. ",
+    "elderly": "Elderly: limit outdoor trips, keep windows closed, and check in with family/carers. ",
+    "children": "Children: keep outdoor play indoors on high-AQI days and avoid exercising near traffic. ",
+}
+
+
+def advisory_for(category, group="general"):
+    """Health advisory for a NAQI category, personalised by sensitive group (Level 3.11)."""
+    if category not in HEALTH_ADVISORY:
+        return None
+    return _GROUP_NOTES.get(group, "") + HEALTH_ADVISORY[category]
+
+
 HEALTH_ADVISORY = {
     "Good": "Air quality is acceptable. Enjoy outdoor activities as usual.",
     "Satisfactory": "Children, elderly and sensitive people should avoid prolonged heavy exertion outdoors.",

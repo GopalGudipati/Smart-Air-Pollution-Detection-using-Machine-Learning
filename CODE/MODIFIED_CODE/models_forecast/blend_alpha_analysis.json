@@ -1,0 +1,428 @@
+{
+  "by_horizon": {
+    "1": {
+      "rows": [
+        {
+          "alpha": 0.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.148,
+            "snapshot_week": 1.0,
+            "openaq_segment": 1.101
+          },
+          "worst_case": 1.148
+        },
+        {
+          "alpha": 0.1,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.12,
+            "snapshot_week": 0.988,
+            "openaq_segment": 1.081
+          },
+          "worst_case": 1.12
+        },
+        {
+          "alpha": 0.2,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.094,
+            "snapshot_week": 0.98,
+            "openaq_segment": 1.063
+          },
+          "worst_case": 1.094
+        },
+        {
+          "alpha": 0.3,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.071,
+            "snapshot_week": 0.975,
+            "openaq_segment": 1.048
+          },
+          "worst_case": 1.071
+        },
+        {
+          "alpha": 0.4,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.051,
+            "snapshot_week": 0.974,
+            "openaq_segment": 1.034
+          },
+          "worst_case": 1.051
+        },
+        {
+          "alpha": 0.5,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.034,
+            "snapshot_week": 0.976,
+            "openaq_segment": 1.023
+          },
+          "worst_case": 1.034
+        },
+        {
+          "alpha": 0.6,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.021,
+            "snapshot_week": 0.981,
+            "openaq_segment": 1.014
+          },
+          "worst_case": 1.021
+        },
+        {
+          "alpha": 0.7,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.01,
+            "snapshot_week": 0.99,
+            "openaq_segment": 1.007
+          },
+          "worst_case": 1.01
+        },
+        {
+          "alpha": 0.8,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.003,
+            "snapshot_week": 1.001,
+            "openaq_segment": 1.002
+          },
+          "worst_case": 1.003
+        },
+        {
+          "alpha": 0.9,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.017,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.017
+        },
+        {
+          "alpha": 1.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.035,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.035
+        }
+      ],
+      "worst_case_optimal_alpha": 0.8,
+      "worst_case_at_0.5": 1.034,
+      "worst_case_at_optimal": 1.003
+    },
+    "24": {
+      "rows": [
+        {
+          "alpha": 0.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.137,
+            "snapshot_week": 1.0,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.137
+        },
+        {
+          "alpha": 0.1,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.108,
+            "snapshot_week": 0.98,
+            "openaq_segment": 0.973
+          },
+          "worst_case": 1.108
+        },
+        {
+          "alpha": 0.2,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.081,
+            "snapshot_week": 0.971,
+            "openaq_segment": 0.952
+          },
+          "worst_case": 1.081
+        },
+        {
+          "alpha": 0.3,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.058,
+            "snapshot_week": 0.974,
+            "openaq_segment": 0.937
+          },
+          "worst_case": 1.058
+        },
+        {
+          "alpha": 0.4,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.039,
+            "snapshot_week": 0.988,
+            "openaq_segment": 0.928
+          },
+          "worst_case": 1.039
+        },
+        {
+          "alpha": 0.5,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.022,
+            "snapshot_week": 1.013,
+            "openaq_segment": 0.927
+          },
+          "worst_case": 1.022
+        },
+        {
+          "alpha": 0.6,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.01,
+            "snapshot_week": 1.048,
+            "openaq_segment": 0.932
+          },
+          "worst_case": 1.048
+        },
+        {
+          "alpha": 0.7,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.002,
+            "snapshot_week": 1.092,
+            "openaq_segment": 0.944
+          },
+          "worst_case": 1.092
+        },
+        {
+          "alpha": 0.8,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 0.997,
+            "snapshot_week": 1.144,
+            "openaq_segment": 0.962
+          },
+          "worst_case": 1.144
+        },
+        {
+          "alpha": 0.9,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 0.996,
+            "snapshot_week": 1.204,
+            "openaq_segment": 0.986
+          },
+          "worst_case": 1.204
+        },
+        {
+          "alpha": 1.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.269,
+            "openaq_segment": 1.016
+          },
+          "worst_case": 1.269
+        }
+      ],
+      "worst_case_optimal_alpha": 0.5,
+      "worst_case_at_0.5": 1.022,
+      "worst_case_at_optimal": 1.022
+    },
+    "72": {
+      "rows": [
+        {
+          "alpha": 0.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.235,
+            "snapshot_week": 1.0,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.235
+        },
+        {
+          "alpha": 0.1,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.189,
+            "snapshot_week": 0.971,
+            "openaq_segment": 0.97
+          },
+          "worst_case": 1.189
+        },
+        {
+          "alpha": 0.2,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.147,
+            "snapshot_week": 0.958,
+            "openaq_segment": 0.948
+          },
+          "worst_case": 1.147
+        },
+        {
+          "alpha": 0.3,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.109,
+            "snapshot_week": 0.963,
+            "openaq_segment": 0.934
+          },
+          "worst_case": 1.109
+        },
+        {
+          "alpha": 0.4,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.076,
+            "snapshot_week": 0.984,
+            "openaq_segment": 0.929
+          },
+          "worst_case": 1.076
+        },
+        {
+          "alpha": 0.5,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.048,
+            "snapshot_week": 1.021,
+            "openaq_segment": 0.932
+          },
+          "worst_case": 1.048
+        },
+        {
+          "alpha": 0.6,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.026,
+            "snapshot_week": 1.072,
+            "openaq_segment": 0.944
+          },
+          "worst_case": 1.072
+        },
+        {
+          "alpha": 0.7,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.009,
+            "snapshot_week": 1.136,
+            "openaq_segment": 0.965
+          },
+          "worst_case": 1.136
+        },
+        {
+          "alpha": 0.8,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.209,
+            "openaq_segment": 0.994
+          },
+          "worst_case": 1.209
+        },
+        {
+          "alpha": 0.9,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 0.997,
+            "snapshot_week": 1.292,
+            "openaq_segment": 1.029
+          },
+          "worst_case": 1.292
+        },
+        {
+          "alpha": 1.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.381,
+            "openaq_segment": 1.072
+          },
+          "worst_case": 1.381
+        }
+      ],
+      "worst_case_optimal_alpha": 0.5,
+      "worst_case_at_0.5": 1.048,
+      "worst_case_at_optimal": 1.048
+    },
+    "168": {
+      "rows": [
+        {
+          "alpha": 0.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.271,
+            "snapshot_week": 1.0,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.271
+        },
+        {
+          "alpha": 0.1,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.219,
+            "snapshot_week": 1.047,
+            "openaq_segment": 0.981
+          },
+          "worst_case": 1.219
+        },
+        {
+          "alpha": 0.2,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.172,
+            "snapshot_week": 1.108,
+            "openaq_segment": 0.972
+          },
+          "worst_case": 1.172
+        },
+        {
+          "alpha": 0.3,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.13,
+            "snapshot_week": 1.183,
+            "openaq_segment": 0.972
+          },
+          "worst_case": 1.183
+        },
+        {
+          "alpha": 0.4,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.092,
+            "snapshot_week": 1.268,
+            "openaq_segment": 0.981
+          },
+          "worst_case": 1.268
+        },
+        {
+          "alpha": 0.5,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.06,
+            "snapshot_week": 1.362,
+            "openaq_segment": 1.0
+          },
+          "worst_case": 1.362
+        },
+        {
+          "alpha": 0.6,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.034,
+            "snapshot_week": 1.463,
+            "openaq_segment": 1.027
+          },
+          "worst_case": 1.463
+        },
+        {
+          "alpha": 0.7,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.015,
+            "snapshot_week": 1.569,
+            "openaq_segment": 1.062
+          },
+          "worst_case": 1.569
+        },
+        {
+          "alpha": 0.8,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.003,
+            "snapshot_week": 1.68,
+            "openaq_segment": 1.105
+          },
+          "worst_case": 1.68
+        },
+        {
+          "alpha": 0.9,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 0.998,
+            "snapshot_week": 1.794,
+            "openaq_segment": 1.154
+          },
+          "worst_case": 1.794
+        },
+        {
+          "alpha": 1.0,
+          "ratios_vs_best_component": {
+            "level2_test_2022_2023": 1.0,
+            "snapshot_week": 1.912,
+            "openaq_segment": 1.208
+          },
+          "worst_case": 1.912
+        }
+      ],
+      "worst_case_optimal_alpha": 0.2,
+      "worst_case_at_0.5": 1.362,
+      "worst_case_at_optimal": 1.172
+    }
+  }
+}

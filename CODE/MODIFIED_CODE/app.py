@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 from flask import Flask, render_template, request
 
-from aqi import CATEGORIES, HEALTH_ADVISORY
+from aqi import CATEGORIES, HEALTH_ADVISORY, SENSITIVE_GROUPS, advisory_for
 from ml_pipeline import (ALGO_NAMES, FEATURES, NUMERIC_FEATURES,
                          preprocess_dataframe, time_split, train_and_evaluate)
 
@@ -196,11 +196,14 @@ def forecast():
     if request.method != "POST":
         return render_template("forecast.html", cities=FORECAST_CITIES,
                                selected_city="Delhi", horizon=24, selected_mode="dataset",
-                               mode_note=MODE_NOTES["dataset"])
+                               selected_group="general", mode_note=MODE_NOTES["dataset"])
     city = request.form.get("city", "Delhi")
     mode = request.form.get("mode", "dataset")
     if mode not in MODE_NOTES:
         mode = "dataset"
+    group = request.form.get("group", "general")
+    if group not in SENSITIVE_GROUPS:
+        group = "general"
     try:
         horizon = int(request.form.get("horizon", 24))
     except ValueError:
@@ -280,12 +283,33 @@ def forecast():
         title=f"{city} AQI — last 7 days observed + forecast",
         unit="AQI",
         forecast_point=(horizon, predicted, f"+{horizon}h {predicted:.0f}"))
+    # Level 3.11: ranked multi-city table (dataset/snapshot modes only -- live modes
+    # would need per-city API fetches; single-city result above already covers them).
+    cities_table = None
+    if mode in ("dataset", "snapshot"):
+        try:
+            from forecasting.multi_city import predict_all_cities
+            if mode == "dataset":
+                hourly_all = _FORECAST_CACHE["hourly"]
+                frames = {c: hourly_all[hourly_all["City"] == c] for c in FORECAST_CITIES}
+            else:
+                from forecasting.live_forecast import build_snapshot_frame
+                frames = {}
+                for c in FORECAST_CITIES:
+                    key = f"snapshot_frame:{c}"
+                    if key not in _FORECAST_CACHE:
+                        _FORECAST_CACHE[key] = build_snapshot_frame(c)
+                    frames[c] = _FORECAST_CACHE[key]
+            cities_table = predict_all_cities(frames, pipeline, horizon=horizon)
+        except Exception:
+            cities_table = None
     return render_template(
         "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
         selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
+        cities_table=cities_table, selected_group=group,
         origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
         current_aqi=float(last["AQI_current"].iloc[0]), predicted_aqi=round(predicted, 1),
-        predicted_category=category, advisory=HEALTH_ADVISORY[category], recent_rows=recent)
+        predicted_category=category, advisory=advisory_for(category, group), recent_rows=recent)
 
 
 @webapp.route("/live")
