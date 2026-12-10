@@ -1,0 +1,16 @@
+# Render Blueprint for Smart Air Pollution Detection (free plan).
+# Deploy: dashboard.render.com -> New -> Blueprint -> connect this repo -> Apply.
+# App code lives in CODE/MODIFIED_CODE (Dockerfile + Gunicorn there).
+services:
+  - type: web
+    name: smart-air-pollution-detection
+    runtime: docker
+    dockerfilePath: ./CODE/MODIFIED_CODE/Dockerfile
+    dockerContext: ./CODE/MODIFIED_CODE
+    plan: free
+    healthCheckPath: /lookup
+    envVars:
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: OPENAQ_API_KEY
+        sync: false  # set the value in the Render dashboard (Environment tab); never commit it

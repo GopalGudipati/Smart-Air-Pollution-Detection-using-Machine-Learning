@@ -13,4 +13,5 @@ COPY . .
 
 ENV FLASK_HOST=0.0.0.0 FLASK_DEBUG=0
 EXPOSE 5000
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--timeout", "300", "app:webapp"]
+# ${PORT:-5000}: Render assigns PORT dynamically; Fly/local Docker use 5000.
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 8 --timeout 300 app:webapp"]

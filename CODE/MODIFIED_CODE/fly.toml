@@ -1,0 +1,20 @@
+# Alternative deployment target (requires flyctl + a Fly account with a payment method).
+# Usage (from this directory): fly auth login && fly apps create smart-air-pollution-detection
+#   && fly secrets set OPENAQ_API_KEY=<your-key> && fly deploy
+# The Render Blueprint (../../render.yaml) is the recommended free path - see ../../DEPLOY.md.
+app = "smart-air-pollution-detection"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 5000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
