@@ -36,6 +36,20 @@ function Invoke-Step([string]$Title, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Step failed: $Title (exit $LASTEXITCODE)" }
 }
 
+# Archive the previous OpenAQ segment by ISO week so accumulation is cumulative
+# (forecasting.retrain_extended loads data/archive/hourly_openaq_*.csv.gz automatically).
+$archiveDir = Join-Path $Root "data\archive"
+New-Item -ItemType Directory -Force $archiveDir | Out-Null
+$currentSegment = Join-Path $Root "data\hourly_openaq_extended.csv.gz"
+if (Test-Path $currentSegment) {
+    $week = Get-Date -Format "yyyy-'W'ww"
+    $dest = Join-Path $archiveDir "hourly_openaq_${week}.csv.gz"
+    if (-not (Test-Path $dest)) {
+        Copy-Item $currentSegment $dest
+        Write-Host "Archived previous OpenAQ segment -> $dest"
+    }
+}
+
 if (-not $SkipIngest) {
     if ($Cities.Count -gt 0) {
         Invoke-Step "Ingest OpenAQ ($($Cities -join ', '))" @("-m", "forecasting.ingest_openaq", "--cities") + $Cities

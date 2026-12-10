@@ -23,6 +23,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.14 — Evaluation matrix completed** | Level-1 classifier on future Jan-2026 days (77.5% acc); +72h quantile intervals (69–77% coverage) in app. | `forecasting/level1_future_evaluation.py`, `notebooks/12_*.ipynb` |
 | **3.15 — Lint + visual QA** | Ruff enforced in CI (65 findings fixed); browser visual QA of all pages with contrast/nav/map-fit fixes. | `pyproject.toml`, `.github/workflows/tests.yml` (lint job) |
 | **3.16 — Disk cache + Lighthouse 100s** | Persistent OpenAQ disk cache (30-min TTL, survives restarts); Lighthouse Accessibility/Best-Practices/SEO all 1.00 on `/forecast`. | `forecasting/openaq.py`, `README_LEVEL316.md` |
+| **3.17 — Accumulation completed** | Weekly OpenAQ archives accumulate into retrains; extended quantiles (+24h/+72h) deployed with honest coverage notes; Level-1 extended candidate evaluated (not yet deployed). | `forecasting/ingest_openaq.py`, `notebooks/13_*.ipynb` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -62,6 +63,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation
     templates/  static/  models/  models_forecast/  data/
 ```

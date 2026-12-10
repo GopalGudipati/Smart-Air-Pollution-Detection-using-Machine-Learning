@@ -1,0 +1,8 @@
+{
+  "shipped_model_snapshot_accuracy": 0.775,
+  "extended_candidate_snapshot_accuracy_in_sample": 0.9125,
+  "snapshot_rows": 80,
+  "trained_on_rows": 29611,
+  "note": "Candidate snapshot metrics are IN-SAMPLE (snapshot days joined training). Shipped-model metric is the future holdout (see level1_future_evaluation.json). App still serves the shipped model; switch only after prospective validation on a newer segment.",
+  "saved_to": "model_extended.joblib"
+}

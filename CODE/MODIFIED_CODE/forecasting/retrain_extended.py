@@ -35,21 +35,38 @@ BASE = Path(__file__).resolve().parent.parent
 HOURLY = BASE / "data" / "hourly_city_aqi_weather.csv.gz"
 SNAPSHOT_EXT = BASE / "data" / "hourly_snapshot_extended.csv.gz"
 OPENAQ_EXT = BASE / "data" / "hourly_openaq_extended.csv.gz"
+ARCHIVE_DIR = BASE / "data" / "archive"  # hourly_openaq_*.csv.gz weekly accumulation (Level 3.17)
 MODEL_DIR = BASE / "models_forecast"
 OUT_JSON = MODEL_DIR / "extended_evaluation.json"
 ALL_HORIZONS = [1, 24, 72, 168]
 
 
 def load_extended_grid():
-    """All measured segments on one continuous hourly grid per city."""
+    """All measured segments on one continuous hourly grid per city.
+
+    Segment precedence on overlapping timestamps (dedupe keep-first in the
+    reindex below): historical CPCB, snapshot week, current OpenAQ window,
+    then archived weekly OpenAQ segments (data/archive/hourly_openaq_*.csv.gz).
+    The current OpenAQ file therefore wins revisions over older archives.
+    """
     hist = pd.read_csv(HOURLY, parse_dates=["Timestamp"])
     snap = pd.read_csv(SNAPSHOT_EXT, parse_dates=["Timestamp"])
     segments = [hist, snap]
+    openaq_df = None
     openaq_rows = 0
     if OPENAQ_EXT.exists():
-        openaq = pd.read_csv(OPENAQ_EXT, parse_dates=["Timestamp"])
-        openaq_rows = len(openaq)
-        segments.append(openaq)
+        openaq_df = pd.read_csv(OPENAQ_EXT, parse_dates=["Timestamp"])
+        openaq_rows = len(openaq_df)
+        segments.append(openaq_df)
+    archive_files = sorted(ARCHIVE_DIR.glob("hourly_openaq_*.csv.gz")) if ARCHIVE_DIR.exists() else []
+    archive_rows = 0
+    for archive_file in archive_files:
+        try:
+            archive_df = pd.read_csv(archive_file, parse_dates=["Timestamp"])
+        except Exception:
+            continue
+        segments.append(archive_df)
+        archive_rows += len(archive_df)
     combined = pd.concat(segments, ignore_index=True)
     frames = []
     for city, grp in combined.groupby("City"):
@@ -61,9 +78,10 @@ def load_extended_grid():
         out["City"] = city
         frames.append(out)
     grid = pd.concat(frames, ignore_index=True).sort_values(["City", "Timestamp"])
-    openaq_df = segments[-1] if openaq_rows else None
     info = {"snapshot_start": snap["Timestamp"].min(), "snapshot_end": snap["Timestamp"].max(),
             "openaq_segment_rows": openaq_rows,
+            "openaq_archive_rows": archive_rows,
+            "openaq_archive_files": [f.name for f in archive_files],
             "openaq_start": openaq_df["Timestamp"].min() if openaq_rows else None,
             "openaq_end": openaq_df["Timestamp"].max() if openaq_rows else None,
             "openaq_cities": sorted(openaq_df.City.unique().tolist()) if openaq_rows else []}
@@ -171,6 +189,8 @@ def main():
     results = {"by_horizon": by_horizon,
                "segments": {"snapshot": [str(info["snapshot_start"]), str(info["snapshot_end"])],
                             "openaq_rows": info["openaq_segment_rows"],
+                            "openaq_archive_rows": info.get("openaq_archive_rows", 0),
+                            "openaq_archive_files": info.get("openaq_archive_files", []),
                             "openaq_cities": info.get("openaq_cities", []),
                             "openaq_range": [str(info["openaq_start"]), str(info["openaq_end"])]
                             if info.get("openaq_start") is not None else None}}

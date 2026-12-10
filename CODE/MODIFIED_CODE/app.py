@@ -279,8 +279,12 @@ def forecast():
         try:
             from forecasting.blend import blend_interval
             q_models = {}
+            used_extended_quantiles = False
             for qname in ("q10", "q90"):
                 qpath = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}_{qname}.joblib"
+                qpath_ext = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}_{qname}_extended.joblib"
+                if qpath_ext.exists():
+                    qpath, used_extended_quantiles = qpath_ext, True
                 if qpath.exists():
                     if qpath not in _FORECAST_CACHE:
                         _FORECAST_CACHE[qpath] = joblib.load(qpath)
@@ -296,8 +300,13 @@ def forecast():
                                  for s in json.loads(qeval_path.read_text()).get("segments", {}).values()
                                  if isinstance(s, dict) and "raw_quantile_interval" in s]
                     if coverages:
-                        interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
-                                         f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
+                        if used_extended_quantiles:
+                            interval_note = (f"Extended quantiles (trained incl. recent segments), widened to include the blended point; "
+                                             f"shipped-regime quantiles measured {min(coverages):.0%}-{max(coverages):.0%} coverage on future segments "
+                                             f"(README_LEVEL317).")
+                        else:
+                            interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
+                                             f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
         except Exception:
             interval, interval_note = None, None
     if request.form.get("export") == "1":

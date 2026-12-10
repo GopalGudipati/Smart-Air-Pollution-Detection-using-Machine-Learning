@@ -64,16 +64,23 @@ def interval_metrics(y_true, lo, hi):
     }
 
 
-def evaluate_horizon(grid, info, horizon, level2_metrics):
+def evaluate_horizon(grid, info, horizon, level2_metrics, extended=False):
     cutoff = pd.Timestamp(level2_metrics[f"horizon_{horizon}h"]["cutoff"])
     featured = add_forecast_features(grid, horizon=horizon)
-    train = featured[(featured["target_timestamp"] <= cutoff) & featured[TARGET].notna()].copy()
-    print(f"\nHorizon +{horizon}h: training quantiles on {len(train)} origins (targets <= {cutoff}) ...")
+    if extended:
+        # Deployment quantiles: every usable measured origin (incl. snapshot/OpenAQ segments).
+        # Segment coverages below are then IN-SAMPLE for snapshot/OpenAQ -- labelled in output.
+        train = featured[featured[TARGET].notna() & featured["AQI_current"].notna()].copy()
+    else:
+        train = featured[(featured["target_timestamp"] <= cutoff) & featured[TARGET].notna()].copy()
+    print(f"\nHorizon +{horizon}h{' EXTENDED' if extended else ''}: training quantiles on {len(train)} origins "
+          f"({'all measured origins' if extended else f'targets <= {cutoff}'}) ...")
     models = {}
     for name, alpha in (("q10", 0.1), ("q90", 0.9)):
         pipe = build_quantile_pipeline(alpha)
         pipe.fit(train[FEATURES], train[TARGET])
-        path = MODEL_DIR / f"forecast_model_h{horizon}_{name}.joblib"
+        suffix = "_extended" if extended else ""
+        path = MODEL_DIR / f"forecast_model_h{horizon}_{name}{suffix}.joblib"
         joblib.dump(pipe, path)
         models[name] = pipe
         print(f"  {name} -> {path.name}")
@@ -104,19 +111,28 @@ def evaluate_horizon(grid, info, horizon, level2_metrics):
                          "widened_around_blended_point": widened}
         print(f"  {name:<22} n={len(sub):<6} raw coverage={raw['coverage']:.2f} width={raw['mean_width']:.0f} | "
               f"endpoint-blended coverage={blended['coverage']:.2f} | widened coverage={widened['coverage']:.2f} width={widened['mean_width']:.0f}")
-    return {"horizon_hours": horizon, "train_cutoff": str(cutoff),
-            "train_rows": int(len(train)), "segments": results}
+    return {"horizon_hours": horizon, "train_cutoff": str(cutoff), "extended": extended,
+            "note": ("IN-SAMPLE segments (snapshot/OpenAQ were in training) -- coverage is a fit diagnostic, "
+                     "not a skill estimate. Shipped-regime quantiles (default mode) provide the honest "
+                     "future-holdout coverage reference." if extended else
+                     "Shipped-regime quantiles: all segments are genuine future holdouts."),
+            "train_rows": len(train), "segments": results}
 
 
 def main():
     parser = argparse.ArgumentParser(description="Quantile interval evaluation per horizon.")
     parser.add_argument("--horizons", type=int, nargs="+", default=[24, 72])
+    parser.add_argument("--extended", action="store_true",
+                        help="train on all measured origins, save *_extended quantiles (in-sample segments)")
     args = parser.parse_args()
     level2_metrics = json.loads((MODEL_DIR / "forecast_metrics.json").read_text())
     grid, info = load_extended_grid()
     for horizon in args.horizons:
-        payload = evaluate_horizon(grid, info, horizon, level2_metrics)
-        out = MODEL_DIR / ("quantile_evaluation.json" if horizon == 24 else f"quantile_evaluation_h{horizon}.json")
+        payload = evaluate_horizon(grid, info, horizon, level2_metrics, extended=args.extended)
+        base_name = "quantile_evaluation.json" if horizon == 24 else f"quantile_evaluation_h{horizon}.json"
+        if args.extended:
+            base_name = base_name.replace(".json", "_extended.json")
+        out = MODEL_DIR / base_name
         out.write_text(json.dumps(payload, indent=2))
         print(f"Wrote {out}")
 
