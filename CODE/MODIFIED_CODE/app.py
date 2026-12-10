@@ -408,10 +408,17 @@ def live():
                 lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force)
         except Exception as exc:
             openaq_error = str(exc)
+    station_analysis = None
+    try:
+        station_path = DATA_DIR / f"station_analysis_{city}.json"
+        if station_path.exists():
+            station_analysis = json.loads(station_path.read_text(encoding="utf-8"))
+    except Exception:
+        station_analysis = None
     return render_template(
         "live.html", cities=FORECAST_CITIES, selected_city=city, msg=msg,
         dashboard=dashboard, chart_svg=chart_svg, all_cities=all_cities,
-        map_cities=all_cities, snapshot=snapshot,
+        map_cities=all_cities, snapshot=snapshot, station_analysis=station_analysis,
         openaq_configured=openaq_mod.is_configured(), openaq_table=openaq_table,
         openaq_error=openaq_error)
 

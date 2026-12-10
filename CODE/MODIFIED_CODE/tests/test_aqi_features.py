@@ -11,6 +11,7 @@ from aqi import compute_aqi, sub_index
 from forecasting.features import add_forecast_features, time_split_forecast
 from forecasting.live import svg_line_chart
 from forecasting.live_forecast import snapshot_city_hourly_aqi, snapshot_daily_city_pollutants
+from forecasting.station_ingest import aggregate_station_hourly, analyse_station_hourly
 
 
 class TestNAQI(unittest.TestCase):
@@ -104,6 +105,28 @@ class TestSnapshotDaily(unittest.TestCase):
         _aqi, cat_idx, cat_name, _dom = compute_aqi(daily.iloc[0].to_dict())
         self.assertEqual(int(daily.iloc[0]["AQI_Category"]), cat_idx)
         self.assertEqual(daily.iloc[0]["AQI_Category_Name"], cat_name)
+
+
+class TestStationAggregate(unittest.TestCase):
+    def test_per_location_hourly_aqi_and_ranking(self):
+        t0 = pd.Timestamp("2026-12-01 00:00")
+        t1 = pd.Timestamp("2026-12-01 01:00")
+        rows = []
+        for ts, vals in [(t0, {"A": 30.0, "B": 90.0, "C": 60.0, "D": 120.0}),
+                         (t1, {"A": 60.0, "B": 60.0, "C": 60.0, "D": 60.0})]:
+            for loc, pm25 in vals.items():
+                rows.append({"Timestamp": ts, "city": "Delhi", "location_id": loc, "location_name": loc,
+                             "parameter": "PM2.5", "value_ugm3": pm25})
+                rows.append({"Timestamp": ts, "city": "Delhi", "location_id": loc, "location_name": loc,
+                             "parameter": "PM10", "value_ugm3": 50.0})
+        hourly = aggregate_station_hourly(pd.DataFrame(rows))
+        by_key = {(r["location_name"], str(r["Timestamp"])): r["AQI"] for _, r in hourly.iterrows()}
+        self.assertEqual(by_key[("A", str(t0))], 50)    # PM2.5 30 -> sub-index 50
+        self.assertEqual(by_key[("B", str(t0))], 200)   # PM2.5 90 -> 200
+        self.assertEqual(by_key[("D", str(t0))], 300)   # PM2.5 120 -> 300
+        analysis = analyse_station_hourly(hourly, "Delhi")
+        self.assertEqual(analysis["locations"], 4)
+        self.assertEqual(analysis["top_stations_by_pm25"][0]["location_name"], "D")  # mean PM2.5 (120+60)/2=90 highest
 
 
 if __name__ == "__main__":

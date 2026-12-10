@@ -164,7 +164,7 @@ def build_documents(tmp: Path):
     doc = Document()
     t = doc.add_heading("A SMART AIR POLLUTION DETECTOR USING MACHINE LEARNING", level=0)
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.18 (2026)")
+    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.19 (2026)")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p(
         doc,
@@ -244,7 +244,7 @@ def build_documents(tmp: Path):
                 "Open-Meteo APIs (labelled model) + CPCB 15-min snapshot (measured), 30-min cache",
             ],
             [
-                "3.5-3.18",
+                "3.5-3.19",
                 "Measured/live origins, extended retrains, OpenAQ live stations, 50% persistence blending, 80% intervals (all horizons), Docker+CI",
                 "Snapshot/OpenAQ segments as future holdouts; α=0.5 blend; q10/q90 CatBoost; Gunicorn; GitHub Actions",
             ],
@@ -434,7 +434,7 @@ def build_documents(tmp: Path):
     h(doc, "6.6 Live dashboard and OpenAQ stations", 2)
     p(
         doc,
-        "Verified live 2026-12-10: /live showed 12 fresh Delhi stations from OpenAQ (e.g. Talkatora Garden AQI 129 Moderate; R K Puram AQI 363 Very Poor) alongside CAMS model values (labelled as model, correlation with CPCB measured AQI only ~0.25 - quantified in Level 3.5). Freshness filtering (<=24h) prevents retired stations' years-old readings appearing as live. All OpenAQ calls are paced to the free tier (60/min) with 429 retry/backoff and 30-minute caching.",
+        "Verified live 2026-12-10: /live showed 12 fresh Delhi stations from OpenAQ (e.g. Talkatora Garden AQI 129 Moderate; R K Puram AQI 363 Very Poor) alongside CAMS model values (labelled as model, correlation with CPCB measured AQI only ~0.25 - quantified in Level 3.5). Freshness filtering (<=24h) prevents retired stations' years-old readings appearing as live. All OpenAQ calls are paced to the free tier (60/min) with 429 retry/backoff and 30-minute caching. Station-level analysis (Level 3.19) preserves per-location series instead of city medians: for Delhi's 30 OpenAQ locations over Nov-Dec 2026 the median within-city hourly IQR is 78 AQI points - spread invisible in city-median products, shown as a station-extremes card on /live (descriptive only; 14 days cannot train station forecasters).",
     )
 
     h(doc, "7. Python environment and installation", 1)
@@ -562,7 +562,7 @@ def build_documents(tmp: Path):
     para2 = tf.add_paragraph()
     para2.alignment = PP_ALIGN.CENTER
     run2 = para2.add_run()
-    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.18 (Updated)"
+    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.19 (Updated)"
     run2.font.size = PPt(22)
     run2.font.color.rgb = ORANGE
     tx2 = slide.shapes.add_textbox(Inches(0.8), Inches(5.4), Inches(11.7), Inches(1.2))
@@ -660,6 +660,7 @@ def build_documents(tmp: Path):
             "Measured CPCB snapshot: per-city NAQI from station medians (Delhi 417 Severe in Dec-2025 week).",
             "OpenAQ v3 live stations (freshness-filtered <=24h, deduplicated): e.g. Delhi R K Puram AQI 363, Talkatora 129.",
             "Rate-limit safe: paced ~54 req/min, 429 retry/backoff, 30-min caches (free tier 60/min, 2000/hour).",
+            "Station extremes card: per-station fortnight rankings — Delhi within-city hourly IQR median 78 AQI points (city medians hide this spread).",
         ],
     )
     add_slide(

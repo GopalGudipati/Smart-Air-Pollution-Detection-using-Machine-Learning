@@ -111,6 +111,23 @@
     {% endif %}
   </div>
 
+  {% if station_analysis %}
+  <div class="card">
+    <h2>Station extremes &mdash; {{ selected_city }} (OpenAQ fortnight, descriptive)</h2>
+    <p class="note">{{ station_analysis.locations }} locations, {{ station_analysis.hours }} hours
+       ({{ station_analysis.range[0] }} to {{ station_analysis.range[1] }}). Median within-city hourly
+       IQR of AQI across stations: <strong>{{ station_analysis.median_within_city_hourly_iqr_aqi }}</strong> points —
+       spread the city median hides. Ranking by fortnight-mean PM2.5; 14 days is too short to train station forecasters.</p>
+    <table>
+      <tr><th>Station (location)</th><th>Mean PM2.5 µg/m³</th><th>Mean AQI</th><th>Hours</th></tr>
+      {% for s in station_analysis.top_stations_by_pm25 %}
+      <tr><td>{{ s.location_name }}</td><td>{{ s.mean_pm25 if s.mean_pm25 is not none else '-' }}</td>
+          <td>{{ s.mean_aqi if s.mean_aqi is not none else '-' }}</td><td>{{ s.hours }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
   {% if snapshot %}
   <div class="card">
     <h2>CPCB measured snapshot &mdash; {{ selected_city }}</h2>

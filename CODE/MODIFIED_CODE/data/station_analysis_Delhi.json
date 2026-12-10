@@ -1,0 +1,49 @@
+{
+  "city": "Delhi",
+  "locations": 30,
+  "hours": 336,
+  "range": [
+    "2026-11-26 20:00:00",
+    "2026-12-10 19:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 2860223,
+      "location_name": "GK1 (Oberoi Terrace)",
+      "mean_aqi": 377.0,
+      "hours": 336,
+      "mean_pm25": 235.6
+    },
+    {
+      "location_id": 6145551,
+      "location_name": "Anand Lok",
+      "mean_aqi": 371.9,
+      "hours": 336,
+      "mean_pm25": 227.2
+    },
+    {
+      "location_id": 5586,
+      "location_name": "Sirifort, Delhi - CPCB",
+      "mean_aqi": 341.8,
+      "hours": 293,
+      "mean_pm25": 193.7
+    },
+    {
+      "location_id": 4712609,
+      "location_name": "Air Check",
+      "mean_aqi": 332.6,
+      "hours": 336,
+      "mean_pm25": 185.9
+    },
+    {
+      "location_id": 8118,
+      "location_name": "New Delhi",
+      "mean_aqi": 315.1,
+      "hours": 328,
+      "mean_pm25": 166.3
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 78.0,
+  "mean_within_city_hourly_iqr_aqi": 79.0,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}
