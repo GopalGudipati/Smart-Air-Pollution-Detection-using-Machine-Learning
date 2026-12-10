@@ -1,0 +1,6 @@
+# Docs-only dependencies for scripts/generate_submission_docs.py
+# (not needed to run the app; matplotlib already arrives transitively with catboost)
+python-docx>=1.1
+python-pptx>=1.0
+matplotlib>=3.8
+pandas>=2.0
