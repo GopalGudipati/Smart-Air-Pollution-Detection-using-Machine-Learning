@@ -14,6 +14,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.5 — Live forecast origins** | Runs the Level-2 model from fresh origins: CPCB measured snapshot (Jan 2026) or experimental live CAMS (today), with a quantified CAMS-vs-CPCB validation (corr ≈ 0.25 — live mode is labelled experimental). Hourly ingestion job included. | `/forecast` Data mode, `forecasting/ingest_hourly.py` |
 | **3.6 — Extended retrain + OpenAQ** | Future-holdout evaluation on the Jan-2026 week (persistence beats the shipped model there — regime shift), extended retrained model, and OpenAQ v3 client for truly live ground stations (free key via `.env`, mock-tested). | `forecasting/retrain_extended.py`, `forecasting/openaq.py`, `tests/` |
 | **3.7 — All-horizon extended + Docker** | Extended retrains for all horizons with snapshot + OpenAQ-segment holdouts, OpenAQ accumulation ingestion (rate-limit-paced), 15 unit tests, verified Docker image. | `forecasting/ingest_openaq.py`, `Dockerfile`, `tests/` |
+| **3.8 — Full accumulation + production** | 10-city OpenAQ segment ingested and retrained on; pooled holdouts (persistence wins ≥+24h); Gunicorn production Docker (verified); GitHub Actions CI. | `README_LEVEL38.md`, `.github/workflows/`, `notebooks/07_*.ipynb` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -29,8 +30,8 @@ pip install -r requirements.txt
 python app.py        # http://127.0.0.1:5000  ( /prediction · /forecast · /live )
 ```
 
-Or with Docker (verified): `docker build -t smart-air-pollution:level37 .` then
-`docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level37`.
+Or with Docker (verified, Gunicorn): `docker build -t smart-air-pollution:level38 .` then
+`docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level38`.
 
 Trained models are committed (`models/`, `models_forecast/`), so the app runs
 out of the box. To retrain: `python train.py --all` (Level 1) and
@@ -53,6 +54,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod
     templates/  static/  models/  models_forecast/  data/
 ```

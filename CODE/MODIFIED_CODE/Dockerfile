@@ -4,9 +4,13 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Production WSGI server (installed only in the image; Windows-local dev uses Flask directly).
+# Single worker with 8 threads: the OpenAQ rate-pacing and caches in forecasting/openaq.py
+# are per-process, so extra workers would multiply the API request rate.
+RUN pip install --no-cache-dir gunicorn
 
 COPY . .
 
 ENV FLASK_HOST=0.0.0.0 FLASK_DEBUG=0
 EXPOSE 5000
-CMD ["python", "app.py"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--timeout", "300", "app:webapp"]
