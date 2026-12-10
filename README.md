@@ -51,6 +51,10 @@ Or with Docker (verified, Gunicorn): `docker build -t smart-air-pollution:level3
 One-click free deploy via the included Render Blueprint (`render.yaml`) — see **[DEPLOY.md](DEPLOY.md)**
 (Render steps, Fly.io alternative, Docker-anywhere; set `OPENAQ_API_KEY` in the platform dashboard).
 
+**Live:** https://smart-air-pollution-detection.onrender.com (Render free tier — sleeps when idle,
+first request after wake takes ~30–60s. Set `OPENAQ_API_KEY` in the service's Environment tab to enable
+live OpenAQ stations; see `README_LEVEL322.md`.)
+
 Trained models are committed (`models/`, `models_forecast/`), so the app runs
 out of the box. To retrain: `python train.py --all` (Level 1) and
 `python -m forecasting.train_forecast --horizon 24` (Level 2; data downloads

@@ -40,6 +40,21 @@ STATE = {}  # uploaded dataframe + splits for this session (set by /load, /prepr
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
 
 
+def _load_cached_model(path):
+    """Load a joblib pipeline into _FORECAST_CACHE, evicting oldest beyond 3 models.
+
+    Render's free tier caps RAM at 512 MB and each unpickled CatBoost pipeline
+    costs tens of MB; unbounded caching across horizons/modes OOM-killed the
+    worker (observed 502s). Cap keeps at most the 3 most recent pipelines.
+    """
+    if path not in _FORECAST_CACHE:
+        model_keys = [k for k in _FORECAST_CACHE if str(k).endswith(".joblib")]
+        while len(model_keys) >= 3:
+            del _FORECAST_CACHE[model_keys.pop(0)]
+        _FORECAST_CACHE[path] = joblib.load(path)
+    return _FORECAST_CACHE[path]
+
+
 def load_saved_pipeline():
     for path in (LAST_MODEL, DEFAULT_MODEL):
         if path.exists():
@@ -248,7 +263,7 @@ def forecast():
                                horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
                                msg="Forecast model not found. Run: python -m forecasting.train_forecast")
     if model_path not in _FORECAST_CACHE:
-        _FORECAST_CACHE[model_path] = joblib.load(model_path)
+        _load_cached_model(model_path)
     pipeline = _FORECAST_CACHE[model_path]
     # Level 3.9: equal blend with persistence (alpha=0.5). Alpha tuned on the
     # 2022-23 test segment (0.9) did not transfer to future segments, whereas
@@ -281,7 +296,12 @@ def forecast():
             city_rows = _FORECAST_CACHE[cache_key][1]
         else:
             if "hourly" not in _FORECAST_CACHE:
-                _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"])
+                # float32/category dtypes: halves cached-dataset RAM (512MB free-tier survival)
+                _hourly_dtypes = {"City": "category",
+                                  **{c: "float32" for c in ["AQI", "stations_reporting", "temp_c", "humidity_pct",
+                                                            "wind_speed_kph", "wind_direction_deg", "pressure_hpa",
+                                                            "precipitation_mm"]}}
+                _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"], dtype=_hourly_dtypes)
             city_rows = _FORECAST_CACHE["hourly"][_FORECAST_CACHE["hourly"]["City"] == city]
     except Exception as exc:
         return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
@@ -312,7 +332,7 @@ def forecast():
                     qpath, used_extended_quantiles = qpath_ext, True
                 if qpath.exists():
                     if qpath not in _FORECAST_CACHE:
-                        _FORECAST_CACHE[qpath] = joblib.load(qpath)
+                        _load_cached_model(qpath)
                     q_models[qname] = float(np.asarray(_FORECAST_CACHE[qpath].predict(last[FEATURES]), dtype=float).ravel()[0])
             if len(q_models) == 2:
                 lo, hi = blend_interval(float(last["AQI_current"].iloc[0]), q_models["q10"], q_models["q90"],

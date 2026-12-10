@@ -148,6 +148,13 @@ def _normalise_snapshot(df):
         rename[col] = SNAPSHOT_COLUMN_MAP.get(short, short)
     df = df.rename(columns=rename)
     df["Timestamp"] = pd.to_datetime(df["Timestamp"], errors="coerce", utc=True).dt.tz_convert("Asia/Kolkata")
+    # Downcast for the 512MB free-tier RAM cap: float32 numerics + category strings
+    # (360k rows) roughly halves this cached frame without changing medians materially.
+    for col in ["City", "State", "Station Name", "Station ID"]:
+        if col in df.columns:
+            df[col] = df[col].astype("category")
+    numeric_cols = df.select_dtypes(include="number").columns
+    df[numeric_cols] = df[numeric_cols].astype("float32")
     return df
 
 
