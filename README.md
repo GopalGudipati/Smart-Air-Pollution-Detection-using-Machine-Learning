@@ -12,6 +12,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **2 — Hourly forecasting** | Direct multi-horizon AQI forecasting (+1h/+24h/+72h/+168h) on CPCB hourly AQI (city-median, 10 cities, 2017–2023) + Open-Meteo ERA5 weather. CatBoost best at every horizon: +24h RMSE **38.3**, R² 0.81 vs persistence 43.7. | `/forecast`, `forecasting/train_forecast.py`, `notebooks/02_forecasting.ipynb` |
 | **3 — Live dashboard** | Current weather + CAMS air-quality model forecast (labelled as model), Leaflet map, 7-day chart, and a CPCB **measured** station snapshot with per-city NAQI. | `/live`, `forecasting/live.py` |
 | **3.5 — Live forecast origins** | Runs the Level-2 model from fresh origins: CPCB measured snapshot (Jan 2026) or experimental live CAMS (today), with a quantified CAMS-vs-CPCB validation (corr ≈ 0.25 — live mode is labelled experimental). Hourly ingestion job included. | `/forecast` Data mode, `forecasting/ingest_hourly.py` |
+| **3.6 — Extended retrain + OpenAQ** | Future-holdout evaluation on the Jan-2026 week (persistence beats the shipped model there — regime shift), extended retrained model, and OpenAQ v3 client for truly live ground stations (free key via `.env`, mock-tested). | `forecasting/retrain_extended.py`, `forecasting/openaq.py`, `tests/` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -48,6 +49,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ
     templates/  static/  models/  models_forecast/  data/
 ```

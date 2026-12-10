@@ -83,6 +83,32 @@
     </table>
   </div>
 
+  <div class="card">
+    <h2>OpenAQ live stations (measured, v3)</h2>
+    {% if not openaq_configured %}
+    <p class="note">Not configured. Get a free API key at
+       <a href="https://explore.openaq.org">explore.openaq.org</a> (sign up &rarr; Settings &rarr; API key),
+       then set <code>OPENAQ_API_KEY</code> in your environment or in a <code>.env</code> file next to
+       <code>app.py</code> (see <code>.env.example</code>). This card then shows truly live ground-station
+       readings near the selected city. Never commit a real key.</p>
+    {% elif openaq_error %}
+    <p class="warn">OpenAQ fetch failed: {{ openaq_error }}</p>
+    {% elif openaq_table %}
+    <table>
+      <tr><th>Location</th><th>Locality</th><th>Latest (UTC)</th><th>PM2.5 µg/m³</th><th>PM10 µg/m³</th><th>NO₂ µg/m³</th><th>AQI</th><th>Category</th></tr>
+      {% for r in openaq_table %}
+      <tr><td>{{ r.location }}</td><td>{{ r.locality }}</td><td>{{ r.datetime_utc }}</td>
+          <td>{{ r.parameters.get('PM2.5') if r.parameters.get('PM2.5') is not none else '-' }}</td>
+          <td>{{ r.parameters.get('PM10') if r.parameters.get('PM10') is not none else '-' }}</td>
+          <td>{{ r.parameters.get('NO2') if r.parameters.get('NO2') is not none else '-' }}</td>
+          <td>{{ r.aqi if r.aqi is not none else '-' }}</td><td>{{ r.category if r.category else '-' }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="note">OpenAQ is configured but returned no locations with fresh data near {{ selected_city }} right now.</p>
+    {% endif %}
+  </div>
+
   {% if snapshot %}
   <div class="card">
     <h2>CPCB measured snapshot &mdash; {{ selected_city }}</h2>

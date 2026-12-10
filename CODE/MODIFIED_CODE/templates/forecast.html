@@ -43,6 +43,7 @@
       <option value="dataset" {% if selected_mode == 'dataset' %}selected{% endif %}>Dataset 2017-2023 (measured)</option>
       <option value="snapshot" {% if selected_mode == 'snapshot' %}selected{% endif %}>CPCB snapshot Jan 2026 (measured)</option>
       <option value="live" {% if selected_mode == 'live' %}selected{% endif %}>Live CAMS today (experimental)</option>
+      <option value="openaq" {% if selected_mode == 'openaq' %}selected{% endif %}>OpenAQ stations live (needs API key)</option>
     </select>
     <button type="submit">Forecast</button>
   </form>

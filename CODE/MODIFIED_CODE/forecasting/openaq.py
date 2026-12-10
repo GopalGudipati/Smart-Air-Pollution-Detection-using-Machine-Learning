@@ -1,0 +1,311 @@
+"""Level-3.6b: OpenAQ API v3 client for truly live ground stations.
+
+Activation: free API key from https://explore.openaq.org (sign up -> API key
+in Settings), then either export OPENAQ_API_KEY in your shell or put it in a
+`.env` file next to app.py (see .env.example; .env is gitignored -- never
+commit a real key). Without a key every function raises OpenAQNotConfigured
+and the UI shows setup instructions instead of failing.
+
+Endpoints used (v3 only; v1/v2 retired 2025-01-31), verified against the
+live OpenAPI spec (api.openaq.org/openapi.json):
+  GET /v3/locations?coordinates=<lat,lon>&radius=<m>&iso=IN&parameters_id=2
+  GET /v3/locations/{id}/latest
+  GET /v3/sensors/{id}/hours?datetime_from=&datetime_to=
+Header: X-API-Key: <key>. Locations are searched by geo-radius (max 25 km)
+around each dashboard city centroid -- v3 has no city-name filter.
+
+Unit handling: sensor parameter units vary by provider (µg/m³ vs ppm/ppb for
+gases). Values are converted to µg/m³ (molar-mass conversion at 25 °C,
+24.45 L/mol) before NAQI computation; CO is then converted µg->mg for aqi.py.
+PM sensors in India report µg/m³ and pass through unchanged.
+
+Caps (documented, for rate limits): locations pages up to 3 (100/page),
+nearest 30 locations per city for hourly history, latest-table up to 12.
+"""
+import os
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from aqi import compute_aqi
+from forecasting.cities import CITY_COORDS
+
+BASE = Path(__file__).resolve().parent.parent
+API_BASE = "https://api.openaq.org/v3"
+PARAM_MAP = {"pm25": "PM2.5", "pm10": "PM10", "no": "NO", "no2": "NO2", "nox": "NOx",
+             "nh3": "NH3", "so2": "SO2", "o3": "O3", "co": "CO"}
+MOLAR_MASS = {"no": 30.0, "no2": 46.0, "nox": 46.0, "so2": 64.0, "o3": 48.0, "co": 28.0, "nh3": 17.0}
+PM25_PARAMETER_ID = 2
+
+
+class OpenAQNotConfigured(RuntimeError):
+    pass
+
+
+def get_api_key():
+    key = os.environ.get("OPENAQ_API_KEY", "").strip()
+    if key:
+        return key
+    env_file = BASE / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if line.startswith("OPENAQ_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return None
+
+
+def is_configured():
+    return get_api_key() is not None
+
+
+def _get(path, params=None):
+    key = get_api_key()
+    if not key:
+        raise OpenAQNotConfigured(
+            "OPENAQ_API_KEY is not set. Get a free key at https://explore.openaq.org "
+            "(Settings -> API key), then set it in your environment or in a .env file "
+            "next to app.py (see .env.example).")
+    url = API_BASE + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    import json as _json
+    import urllib.request as _req
+    request = _req.Request(url, headers={"X-API-Key": key, "Accept": "application/json"})
+    with _req.urlopen(request, timeout=90) as response:
+        return _json.loads(response.read().decode("utf-8"))
+
+
+def convert_to_ugm3(value, parameter_name, units):
+    """Convert an OpenAQ sensor value to µg/m³ (approximate molar conversion for ppm/ppb)."""
+    if value is None:
+        return None
+    u = str(units or "").strip().lower()
+    v = float(value)
+    if "mg" in u:
+        return v * 1000.0
+    if u == "ppm":
+        mw = MOLAR_MASS.get(str(parameter_name).lower())
+        return v * mw * 1000.0 / 24.45 if mw else v
+    if u == "ppb":
+        mw = MOLAR_MASS.get(str(parameter_name).lower())
+        return v * mw / 24.45 if mw else v
+    return v  # µg/m³ (or unknown units passed through, documented)
+
+
+# ------------------------------------------------------------------ parsing (mock-tested)
+def parse_locations(payload):
+    """Normalise a /v3/locations response into a flat DataFrame (one row per location)."""
+    rows = []
+    for loc in payload.get("results", []):
+        coords = loc.get("coordinates") or {}
+        rows.append({
+            "location_id": loc.get("id"), "name": loc.get("name"), "locality": loc.get("locality"),
+            "latitude": coords.get("latitude"), "longitude": coords.get("longitude"),
+            "distance_m": loc.get("distance"),
+            "sensors": loc.get("sensors", []),
+        })
+    return pd.DataFrame(rows)
+
+
+def relevant_sensors(location_row):
+    """Sensors of a location measuring NAQI pollutants: [{sensor_id, parameter, units, aqi_name}]."""
+    out = []
+    for sensor in location_row.get("sensors", []):
+        param = sensor.get("parameter") or {}
+        name = str(param.get("name", "")).lower()
+        if name in PARAM_MAP:
+            out.append({"sensor_id": sensor.get("id"), "parameter": name,
+                        "units": param.get("units", ""), "aqi_name": PARAM_MAP[name]})
+    return out
+
+
+def parse_latest(payload, sensors_by_id):
+    """Parse /v3/locations/{id}/latest results into [{aqi_name, value_ugm3, datetime_utc, units}]."""
+    rows = []
+    for item in payload.get("results", []):
+        sensor_id = item.get("sensorsId") or item.get("sensors_id")
+        meta = sensors_by_id.get(sensor_id, {})
+        if not meta:
+            continue
+        dt = item.get("datetime") or {}
+        rows.append({
+            "parameter": meta["parameter"], "aqi_name": meta["aqi_name"],
+            "value_ugm3": convert_to_ugm3(item.get("value"), meta["parameter"], meta.get("units")),
+            "units": meta.get("units"),
+            "datetime_utc": dt.get("utc") if isinstance(dt, dict) else dt,
+        })
+    return rows
+
+
+def parse_hourly(payload, parameter_name, units):
+    """Parse /v3/sensors/{id}/hours results into a DataFrame[Timestamp(IST, naive), value_ugm3]."""
+    rows = []
+    for item in payload.get("results", []):
+        period = item.get("period") or {}
+        start = (period.get("datetimeFrom") or {}).get("utc") or (period.get("datetimeFrom") or {}).get("local")
+        if start is None:
+            continue
+        rows.append({"Timestamp": pd.Timestamp(start).tz_convert("Asia/Kolkata").tz_localize(None)
+                     if pd.Timestamp(start).tzinfo is not None else pd.Timestamp(start),
+                     "value_ugm3": convert_to_ugm3(item.get("value"), parameter_name, units)})
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df = df.dropna(subset=["value_ugm3"]).sort_values("Timestamp")
+    return df
+
+
+def _aqi_from_medians(medians):
+    """medians: aqi_name -> µg/m³ (CO converted to mg/m³ here). Returns (aqi, category, dominant)."""
+    row = dict(medians)
+    if row.get("CO") is not None:
+        row["CO"] = row["CO"] / 1000.0
+    aqi, _idx, category, dominant = compute_aqi(row)
+    return aqi, category, dominant
+
+
+# ------------------------------------------------------------------ live calls
+def fetch_city_locations(city, pages=3, radius_m=25000):
+    lat, lon = CITY_COORDS[city]
+    frames = []
+    for page in range(1, pages + 1):
+        payload = _get("/locations", {
+            "coordinates": f"{lat:.4f},{lon:.4f}", "radius": radius_m, "iso": "IN",
+            "parameters_id": PM25_PARAMETER_ID, "limit": 100, "page": page})
+        page_df = parse_locations(payload)
+        if page_df.empty:
+            break
+        frames.append(page_df)
+        if len(page_df) < 100:
+            break
+    if not frames:
+        return pd.DataFrame()
+    locations = pd.concat(frames, ignore_index=True).drop_duplicates(subset=["location_id"])
+    if "distance_m" in locations:
+        locations = locations.sort_values("distance_m", na_position="last")
+    return locations.reset_index(drop=True)
+
+
+def fetch_city_latest_table(city, max_locations=12):
+    """Latest measured values per location near a city: [{location, locality, parameters{...}, aqi...}]."""
+    locations = fetch_city_locations(city)
+    rows = []
+    for _, loc in locations.head(max_locations).iterrows():
+        sensors = relevant_sensors(loc)
+        if not sensors:
+            continue
+        by_id = {s["sensor_id"]: s for s in sensors}
+        try:
+            payload = _get(f"/locations/{int(loc['location_id'])}/latest", {"limit": 100})
+        except Exception:
+            continue
+        latest = parse_latest(payload, by_id)
+        if not latest:
+            continue
+        medians = {r["aqi_name"]: r["value_ugm3"] for r in latest if r["value_ugm3"] is not None}
+        aqi, category, dominant = _aqi_from_medians(medians)
+        rows.append({
+            "location": loc["name"], "locality": loc["locality"],
+            "datetime_utc": latest[0]["datetime_utc"],
+            "parameters": {k: (round(v, 2) if v is not None else None) for k, v in medians.items()},
+            "aqi": aqi, "category": category, "dominant": dominant,
+        })
+    return rows
+
+
+def build_openaq_frame(city, days=14, max_locations=30):
+    """Last `days` of OpenAQ hourly measurements -> Level-2 frame schema (measured).
+
+    Weather columns are filled from the Open-Meteo weather-forecast history
+    (same source as live mode); AQI is computed from OpenAQ-measured pollutant
+    medians across the city's locations each hour.
+    """
+    locations = fetch_city_locations(city)
+    if locations.empty:
+        raise RuntimeError(f"OpenAQ returned no locations within 25 km of {city}.")
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(days=days)
+    fmt = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    per_param = {name: [] for name in PARAM_MAP.values()}  # aqi_name -> list of (Timestamp, value, location_id)
+    for _, loc in locations.head(max_locations).iterrows():
+        for sensor in relevant_sensors(loc):
+            try:
+                payload = _get(f"/sensors/{int(sensor['sensor_id'])}/hours", {
+                    "datetime_from": fmt(start), "datetime_to": fmt(now), "limit": 1000, "page": 1})
+            except Exception:
+                continue
+            series = parse_hourly(payload, sensor["parameter"], sensor["units"])
+            if series.empty:
+                continue
+            series["location_id"] = loc["location_id"]
+            per_param[sensor["aqi_name"]].append(series)
+    hourly_rows = {}
+    station_counts = {}
+    for aqi_name, frames in per_param.items():
+        if not frames:
+            continue
+        combined = pd.concat(frames, ignore_index=True)
+        combined["Hour"] = combined["Timestamp"].dt.floor("h")
+        grouped = combined.groupby("Hour", as_index=False).agg(
+            value=("value_ugm3", "median"), nloc=("location_id", "nunique"))
+        for _, r in grouped.iterrows():
+            hourly_rows.setdefault(r["Hour"], {})[aqi_name] = r["value"]
+            if aqi_name == "PM2.5":
+                station_counts[r["Hour"]] = r["nloc"]
+    if not hourly_rows:
+        raise RuntimeError(f"OpenAQ returned no hourly measurements for {city} in the last {days} days.")
+    idx = pd.date_range(min(hourly_rows), max(hourly_rows), freq="h")
+    frame = pd.DataFrame(index=idx).reset_index(names="Timestamp")
+    frame["City"] = city
+    aqi_values = []
+    pollutant_rows = pd.DataFrame(hourly_rows).T.reset_index(names="Timestamp")
+    for _, row in pollutant_rows.iterrows():
+        med = {k: (None if pd.isna(row.get(k)) else float(row.get(k)))
+               for k in PARAM_MAP.values() if k in pollutant_rows.columns}
+        aqi, _c, _d = _aqi_from_medians(med)
+        aqi_values.append(aqi)
+    aqi_by_ts = {ts: a for ts, a in zip(pollutant_rows["Timestamp"], aqi_values)}
+    frame["AQI"] = frame["Timestamp"].map(aqi_by_ts)
+    frame["stations_reporting"] = frame["Timestamp"].map(station_counts)
+    # Weather history (Open-Meteo forecast API, past_days) -- same source as live mode.
+    from forecasting.live_forecast import _fetch_openmeteo_hourly
+    lat, lon = CITY_COORDS[city]
+    weather_vars = ("temperature_2m,relative_humidity_2m,wind_speed_10m,"
+                    "wind_direction_10m,surface_pressure,precipitation")
+    w_raw = _fetch_openmeteo_hourly("https://api.open-meteo.com/v1/forecast", {
+        "latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
+        "hourly": weather_vars, "past_days": days, "forecast_days": 1})
+    weather = w_raw.rename(columns={
+        "temperature_2m": "temp_c", "relative_humidity_2m": "humidity_pct",
+        "wind_speed_10m": "wind_speed_kph", "wind_direction_10m": "wind_direction_deg",
+        "surface_pressure": "pressure_hpa", "precipitation": "precipitation_mm"})
+    keep = ["Timestamp", "temp_c", "humidity_pct", "wind_speed_kph",
+            "wind_direction_deg", "pressure_hpa", "precipitation_mm"]
+    weather = weather[[c for c in keep if c in weather.columns]]
+    frame = frame.merge(weather, on="Timestamp", how="left")
+    from forecasting.live_forecast import _complete_hourly_grid
+    cols = ["City", "Timestamp", "AQI", "stations_reporting"] + [c for c in keep if c != "Timestamp" and c in frame.columns]
+    return _complete_hourly_grid(frame[cols].sort_values("Timestamp"))
+
+
+def main():
+    import sys
+    city = sys.argv[sys.argv.index("--city") + 1] if "--city" in sys.argv else "Delhi"
+    if not is_configured():
+        print("OPENAQ_API_KEY is not set.")
+        print("Get a free key: https://explore.openaq.org -> sign up -> Settings -> API key.")
+        print("Then set it in your shell ($env:OPENAQ_API_KEY='...') or in a .env file next to app.py.")
+        return 2
+    table = fetch_city_latest_table(city)
+    print(f"OpenAQ latest measured locations near {city}: {len(table)}")
+    for row in table:
+        print(f"  {row['location']} ({row['locality']}) AQI={row['aqi']} {row['category']} "
+              f"PM2.5={row['parameters'].get('PM2.5')} at {row['datetime_utc']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

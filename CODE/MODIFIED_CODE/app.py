@@ -190,6 +190,7 @@ def forecast():
         "dataset": "Origin: last hour of the CPCB 2017-2023 training dataset (measured AQI + ERA5 weather).",
         "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather). Freshest measured origin available without an API key.",
         "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
+        "openaq": "Measured ground stations via OpenAQ v3 (requires OPENAQ_API_KEY): last 14 days of hourly measurements near the city aggregated to city-hour median AQI + live weather history. Origin is the latest OpenAQ hour.",
     }
 
     if request.method != "POST":
@@ -229,6 +230,13 @@ def forecast():
             if cached is None or (time.monotonic() - cached[0]) >= 1800:
                 from forecasting.live_forecast import build_live_frame
                 _FORECAST_CACHE[cache_key] = (time.monotonic(), build_live_frame(city))
+            city_rows = _FORECAST_CACHE[cache_key][1]
+        elif mode == "openaq":
+            cache_key = f"openaq_frame:{city}"
+            cached = _FORECAST_CACHE.get(cache_key)
+            if cached is None or (time.monotonic() - cached[0]) >= 1800:
+                from forecasting.openaq import build_openaq_frame
+                _FORECAST_CACHE[cache_key] = (time.monotonic(), build_openaq_frame(city))
             city_rows = _FORECAST_CACHE[cache_key][1]
         else:
             if "hourly" not in _FORECAST_CACHE:
@@ -291,10 +299,22 @@ def live():
         snapshot = live_mod.snapshot_city_view(live_mod.load_snapshot(), city)
     except Exception as exc:
         msg = (msg + " " if msg else "") + f"CPCB snapshot unavailable ({exc})."
+    # OpenAQ v3 measured stations (only with a configured free API key).
+    from forecasting import openaq as openaq_mod
+    openaq_table, openaq_error = None, None
+    if openaq_mod.is_configured():
+        try:
+            openaq_table = live_mod._cached(
+                f"openaq_latest:{city}",
+                lambda: openaq_mod.fetch_city_latest_table(city), force=force)
+        except Exception as exc:
+            openaq_error = str(exc)
     return render_template(
         "live.html", cities=FORECAST_CITIES, selected_city=city, msg=msg,
         dashboard=dashboard, chart_svg=chart_svg, all_cities=all_cities,
-        map_cities=all_cities, snapshot=snapshot)
+        map_cities=all_cities, snapshot=snapshot,
+        openaq_configured=openaq_mod.is_configured(), openaq_table=openaq_table,
+        openaq_error=openaq_error)
 
 
 if __name__ == "__main__":
