@@ -86,6 +86,34 @@ def build_snapshot_frame(city, snapshot_df=None):
     return _complete_hourly_grid(merged.sort_values("Timestamp"))
 
 
+def snapshot_daily_city_pollutants(snapshot_df, cities):
+    """City-day median pollutants from the 15-min CPCB snapshot, with NAQI labels.
+
+    Returns one row per city-day with Level-1 schema columns (City, Date,
+    pollutants..., month, dayofweek) plus AQI/AQI_Category/AQI_Category_Name/
+    Dominant_Pollutant computed via aqi.compute_aqi on the daily medians.
+    Used for the Level-1 future-holdout evaluation (Level 3.14).
+    """
+    cols = [c for c in ["PM2.5", "PM10", "NO", "NO2", "NOx", "NH3", "CO", "SO2", "O3",
+                        "Benzene", "Toluene", "Xylene"] if c in snapshot_df.columns]
+    sub = snapshot_df[snapshot_df["City"].isin(cities)].copy()
+    if sub.empty:
+        return sub
+    sub["Date"] = sub["Timestamp"].dt.floor("D")
+    daily = sub.groupby(["City", "Date"], as_index=False)[cols].median()
+    labels = daily.apply(compute_aqi, axis=1, result_type="expand")
+    labels.columns = ["AQI", "AQI_Category", "AQI_Category_Name", "Dominant_Pollutant"]
+    daily = pd.concat([daily.reset_index(drop=True), labels], axis=1)
+    daily = daily[daily["AQI_Category"].notna()].copy()
+    daily["AQI_Category"] = daily["AQI_Category"].astype(int)
+    daily["month"] = daily["Date"].dt.month
+    try:
+        daily["dayofweek"] = daily["Date"].dt.day_of_week
+    except AttributeError:  # pandas < 2.2
+        daily["dayofweek"] = daily["Date"].dt.dayofweek
+    return daily.sort_values(["City", "Date"]).reset_index(drop=True)
+
+
 # ------------------------------------------------------------------ live CAMS
 def _fetch_openmeteo_hourly(base_url, params):
     url = base_url + "?" + urllib.parse.urlencode(params)

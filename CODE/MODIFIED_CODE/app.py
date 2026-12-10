@@ -276,12 +276,12 @@ def forecast():
     # quantiles widened to include the blended point (endpoint-blending quantiles
     # with persistence destroys coverage: 0.51 vs raw 0.76-0.80 -- see README_LEVEL312).
     interval, interval_note = None, None
-    if mode == "dataset" and horizon == 24:
+    if mode == "dataset" and horizon in (24, 72):
         try:
             from forecasting.blend import blend_interval
             q_models = {}
             for qname in ("q10", "q90"):
-                qpath = FORECAST_MODEL_DIR / f"forecast_model_h24_{qname}.joblib"
+                qpath = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}_{qname}.joblib"
                 if qpath.exists():
                     if qpath not in _FORECAST_CACHE:
                         _FORECAST_CACHE[qpath] = joblib.load(qpath)
@@ -290,7 +290,8 @@ def forecast():
                 lo, hi = blend_interval(float(last["AQI_current"].iloc[0]), q_models["q10"], q_models["q90"],
                                         alpha=1.0, point=predicted)
                 interval = (round(lo, 1), round(hi, 1))
-                qeval_path = FORECAST_MODEL_DIR / "quantile_evaluation.json"
+                qeval_path = FORECAST_MODEL_DIR / ("quantile_evaluation.json" if horizon == 24
+                                                   else f"quantile_evaluation_h{horizon}.json")
                 if qeval_path.exists():
                     coverages = [s["raw_quantile_interval"]["coverage"]
                                  for s in json.loads(qeval_path.read_text()).get("segments", {}).values()

@@ -10,7 +10,7 @@ import pandas as pd
 from aqi import compute_aqi, sub_index
 from forecasting.features import add_forecast_features, time_split_forecast
 from forecasting.live import svg_line_chart
-from forecasting.live_forecast import snapshot_city_hourly_aqi
+from forecasting.live_forecast import snapshot_city_hourly_aqi, snapshot_daily_city_pollutants
 
 
 class TestNAQI(unittest.TestCase):
@@ -84,6 +84,26 @@ class TestSvgChart(unittest.TestCase):
         svg = svg_line_chart(["t0", "t1", "t2"], [10.0, None, 30.0], title="Test")
         # Two separate M segments (one per contiguous run) instead of a line across the gap
         self.assertEqual(svg.count("M"), 2)
+
+
+class TestSnapshotDaily(unittest.TestCase):
+    def test_daily_medians_and_labels(self):
+        base = pd.Timestamp("2026-01-01 00:00", tz="Asia/Kolkata")
+        rows = []
+        for hour in (0, 1):
+            for station, pm25 in [("A", 30.0), ("B", 60.0)]:
+                rows.append({"City": "Delhi", "Station Name": station,
+                             "Timestamp": base + pd.Timedelta(hours=hour),
+                             "PM2.5": pm25, "PM10": 50.0, "NO": 1.0, "NO2": 10.0, "NOx": 8.0,
+                             "NH3": 5.0, "CO": 0.5, "SO2": 5.0, "O3": 10.0,
+                             "Benzene": 0.1, "Toluene": 0.2, "Xylene": 0.1})
+        daily = snapshot_daily_city_pollutants(pd.DataFrame(rows), ["Delhi"])
+        self.assertEqual(len(daily), 1)
+        self.assertAlmostEqual(float(daily.iloc[0]["PM2.5"]), 45.0)  # median of 30/60
+        # Label must match compute_aqi on the daily medians
+        _aqi, cat_idx, cat_name, _dom = compute_aqi(daily.iloc[0].to_dict())
+        self.assertEqual(int(daily.iloc[0]["AQI_Category"]), cat_idx)
+        self.assertEqual(daily.iloc[0]["AQI_Category_Name"], cat_name)
 
 
 if __name__ == "__main__":

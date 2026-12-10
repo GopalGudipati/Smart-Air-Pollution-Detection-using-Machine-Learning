@@ -1,0 +1,95 @@
+{
+  "segment": {
+    "source": "CPCB 15-min snapshot, city-day medians",
+    "dates": [
+      "2025-12-25 00:00:00+05:30",
+      "2026-01-01 00:00:00+05:30"
+    ],
+    "rows": 80
+  },
+  "accuracy": 0.775,
+  "majority_baseline_accuracy": 0.6125,
+  "majority_class": "Moderate",
+  "f1_macro": 0.47585139318885455,
+  "per_class": {
+    "Good": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0.0
+    },
+    "Satisfactory": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 17.0
+    },
+    "Moderate": {
+      "precision": 0.9722222222222222,
+      "recall": 0.7142857142857143,
+      "f1": 0.8235294117647058,
+      "support": 49.0
+    },
+    "Poor": {
+      "precision": 0.2857142857142857,
+      "recall": 0.6666666666666666,
+      "f1": 0.4,
+      "support": 6.0
+    },
+    "Very Poor": {
+      "precision": 0.46153846153846156,
+      "recall": 1.0,
+      "f1": 0.631578947368421,
+      "support": 6.0
+    },
+    "Severe": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 2.0
+    }
+  },
+  "per_city_accuracy": {
+    "Ahmedabad": {
+      "n": 8,
+      "accuracy": 0.75
+    },
+    "Bengaluru": {
+      "n": 8,
+      "accuracy": 1.0
+    },
+    "Chennai": {
+      "n": 8,
+      "accuracy": 1.0
+    },
+    "Delhi": {
+      "n": 8,
+      "accuracy": 0.75
+    },
+    "Hyderabad": {
+      "n": 8,
+      "accuracy": 1.0
+    },
+    "Kolkata": {
+      "n": 8,
+      "accuracy": 0.75
+    },
+    "Lucknow": {
+      "n": 8,
+      "accuracy": 0.75
+    },
+    "Mumbai": {
+      "n": 8,
+      "accuracy": 1.0
+    },
+    "Patna": {
+      "n": 8,
+      "accuracy": 0.25
+    },
+    "Pune": {
+      "n": 8,
+      "accuracy": 0.5
+    }
+  },
+  "note": "Future holdout: model trained on 2015-2019 daily data only. Small n (one winter week)."
+}
