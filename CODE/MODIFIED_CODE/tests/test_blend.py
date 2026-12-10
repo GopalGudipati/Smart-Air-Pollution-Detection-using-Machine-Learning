@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from forecasting.blend import BlendedForecaster
+from forecasting.blend import BlendedForecaster, blend_interval
 
 
 class StubModel:
@@ -35,6 +35,20 @@ class TestBlendedForecaster(unittest.TestCase):
         fc = BlendedForecaster(StubModel(-50.0), alpha=0.5)
         X = pd.DataFrame({"AQI_current": [0.0]})
         self.assertEqual(float(fc.predict(X)[0]), 0.0)
+
+
+class TestBlendInterval(unittest.TestCase):
+    def test_raw_interval_widened_to_point(self):
+        lo, hi = blend_interval(current_aqi=200.0, q_low=100.0, q_high=180.0, alpha=1.0, point=220.0)
+        self.assertEqual((lo, hi), (100.0, 220.0))
+
+    def test_crossed_quantiles_sorted_and_clipped(self):
+        lo, hi = blend_interval(current_aqi=50.0, q_low=80.0, q_high=20.0, alpha=0.5)
+        self.assertEqual((lo, hi), (35.0, 65.0))
+
+    def test_nan_quantiles_fall_back_to_point(self):
+        lo, hi = blend_interval(current_aqi=50.0, q_low=float("nan"), q_high=float("nan"), alpha=0.5, point=75.0)
+        self.assertEqual((lo, hi), (75.0, 75.0))
 
 
 if __name__ == "__main__":

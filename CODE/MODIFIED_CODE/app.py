@@ -20,7 +20,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, render_template, request
+from flask import Flask, Response, render_template, request
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, SENSITIVE_GROUPS, advisory_for
 from ml_pipeline import (ALGO_NAMES, FEATURES, NUMERIC_FEATURES,
@@ -272,6 +272,49 @@ def forecast():
     last = usable.iloc[[-1]]
     predicted = float(np.clip(np.asarray(pipeline.predict(last[FEATURES]), dtype=float).ravel()[0], 0, None))
     category = category_for_aqi(predicted)
+    # Level 3.12: 80% prediction interval for +24h dataset mode from raw CatBoost
+    # quantiles widened to include the blended point (endpoint-blending quantiles
+    # with persistence destroys coverage: 0.51 vs raw 0.76-0.80 -- see README_LEVEL312).
+    interval, interval_note = None, None
+    if mode == "dataset" and horizon == 24:
+        try:
+            from forecasting.blend import blend_interval
+            q_models = {}
+            for qname in ("q10", "q90"):
+                qpath = FORECAST_MODEL_DIR / f"forecast_model_h24_{qname}.joblib"
+                if qpath.exists():
+                    if qpath not in _FORECAST_CACHE:
+                        _FORECAST_CACHE[qpath] = joblib.load(qpath)
+                    q_models[qname] = float(np.asarray(_FORECAST_CACHE[qpath].predict(last[FEATURES]), dtype=float).ravel()[0])
+            if len(q_models) == 2:
+                lo, hi = blend_interval(float(last["AQI_current"].iloc[0]), q_models["q10"], q_models["q90"],
+                                        alpha=1.0, point=predicted)
+                interval = (round(lo, 1), round(hi, 1))
+                qeval_path = FORECAST_MODEL_DIR / "quantile_evaluation.json"
+                if qeval_path.exists():
+                    coverages = [s["raw_quantile_interval"]["coverage"]
+                                 for s in json.loads(qeval_path.read_text()).get("segments", {}).values()
+                                 if isinstance(s, dict) and "raw_quantile_interval" in s]
+                    if coverages:
+                        interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
+                                         f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
+        except Exception:
+            interval, interval_note = None, None
+    if request.form.get("export") == "1":
+        import csv as _csv
+        import io as _io
+        buffer = _io.StringIO()
+        writer = _csv.writer(buffer)
+        writer.writerow(["timestamp", "aqi", "kind", "city", "mode", "horizon_hours",
+                         "interval_low", "interval_high"])
+        for ts, val in city_rows.dropna(subset=["AQI"]).tail(168)[["Timestamp", "AQI"]].values.tolist():
+            writer.writerow([ts, val, "observed", city, mode, horizon, "", ""])
+        writer.writerow([str(last["target_timestamp"].iloc[0]), round(predicted, 1), "forecast_blended",
+                         city, mode, horizon,
+                         interval[0] if interval else "", interval[1] if interval else ""])
+        return Response(buffer.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition":
+                                 f'attachment; filename="forecast_{city}_{mode}_h{horizon}.csv"'})
     recent = (city_rows.dropna(subset=["AQI"]).tail(24)
               .assign(time_str=lambda d: d["Timestamp"].dt.strftime("%Y-%m-%d %H:%M"))[["time_str", "AQI"]]
               .values.tolist())
@@ -306,6 +349,7 @@ def forecast():
     return render_template(
         "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
         selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
+        interval=interval, interval_note=interval_note,
         cities_table=cities_table, selected_group=group,
         origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
         current_aqi=float(last["AQI_current"].iloc[0]), predicted_aqi=round(predicted, 1),

@@ -18,6 +18,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.9 — Blended forecasts** | α·ML + (1−α)·persistence evaluated across three segments/horizons: past-tuned α=0.9 fails to transfer, equal blend α=0.5 is robust — now wired into `/forecast`. | `forecasting/blend_evaluation.py`, `forecasting/blend.py`, `notebooks/08_*.ipynb` |
 | **3.10 — Chart + automation + CI verified** | `/forecast` chart with prediction marker; weekly update script (ingest→retrain→blend re-eval→test→push); GitHub Actions runs verified green. | `scripts/weekly_update.ps1`, `notebooks/09_*.ipynb` |
 | **3.11 — Multi-city + personalised advisories** | Ranked all-city blended forecasts on `/forecast`, health-profile advisories (asthma/heart/elderly/children), worst-case α analysis confirming 0.5. | `forecasting/multi_city.py`, `notebooks/10_*.ipynb` |
+| **3.12 — Prediction intervals + CSV export** | CatBoost q10/q90 intervals for +24h (76–80% coverage on future segments; endpoint-blending shown to destroy coverage), shown in dataset mode; CSV export of forecasts. | `forecasting/quantile_evaluation.py`, `notebooks/11_*.ipynb` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -57,6 +58,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals
     templates/  static/  models/  models_forecast/  data/
 ```

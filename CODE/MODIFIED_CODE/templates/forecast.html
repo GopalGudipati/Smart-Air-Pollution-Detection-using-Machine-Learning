@@ -54,6 +54,7 @@
       <option value="children" {% if selected_group == 'children' %}selected{% endif %}>Children</option>
     </select>
     <button type="submit">Forecast</button>
+    <button type="submit" name="export" value="1">Export CSV</button>
   </form>
   <p class="note">{{ mode_note }}</p>
   {% if blend_note %}<p class="note">{{ blend_note }}</p>{% endif %}
@@ -66,6 +67,8 @@
          ({{ selected_city }}, +{{ horizon }}h)</div>
     <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
        Target time: <strong>{{ target_time }}</strong></p>
+    {% if interval %}<p>80% prediction interval: <strong>{{ interval[0] }}&ndash;{{ interval[1] }}</strong> AQI<br>
+       <span class="note">{{ interval_note }}</span></p>{% endif %}
     <p>{{ advisory }}</p>
     {% if chart_svg %}{{ chart_svg|safe }}{% endif %}
     <p class="note">{{ mode_note }}</p>

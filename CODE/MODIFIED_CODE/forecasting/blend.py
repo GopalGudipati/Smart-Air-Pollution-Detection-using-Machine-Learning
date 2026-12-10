@@ -18,6 +18,31 @@ import numpy as np
 import pandas as pd
 
 
+def blend_interval(current_aqi, q_low, q_high, alpha=0.5, point=None):
+    """Blend a quantile interval with persistence, mirroring BlendedForecaster.
+
+    lo/hi are blended with the same alpha, clipped at 0, sorted (quantile
+    crossing is possible), and widened to include the blended point forecast
+    when given. Non-finite quantile inputs fall back to the point forecast.
+    """
+    def _blend(q):
+        if q is None or not np.isfinite(q):
+            return None
+        return alpha * float(q) + (1.0 - alpha) * float(current_aqi)
+
+    lo, hi = _blend(q_low), _blend(q_high)
+    if lo is None and hi is None:
+        lo = hi = float(point) if point is not None else float(current_aqi)
+    elif lo is None:
+        lo = hi
+    elif hi is None:
+        hi = lo
+    lo, hi = max(0.0, min(lo, hi)), max(0.0, max(lo, hi))
+    if point is not None and np.isfinite(point):
+        lo, hi = min(lo, float(point)), max(hi, float(point))
+    return lo, hi
+
+
 class BlendedForecaster:
     def __init__(self, base_model, alpha=0.5):
         self.base_model = base_model
