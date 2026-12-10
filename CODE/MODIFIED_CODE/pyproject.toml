@@ -1,0 +1,11 @@
+# Ruff configuration for the application code (see CI lint job in .github/workflows/tests.yml).
+# Selected: core errors (E4/E7/E9), pyflakes (F), import sorting (I).
+# Deliberately NOT selected: BLE001 (blind except) -- broad excepts at HTTP/API boundaries
+# are intentional in app.py/forecasting/**: every site converts failures into a user-facing
+# message or a documented fallback (rate-limit, missing key, offline API), never silently.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

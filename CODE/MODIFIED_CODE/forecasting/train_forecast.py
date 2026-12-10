@@ -28,8 +28,15 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from forecasting.data import build_dataset, download_cpcb
-from forecasting.features import (CATEGORICAL_FEATURES, FEATURES, NUMERIC_FEATURES, TARGET,
-                                  add_forecast_features, category_for_aqi, time_split_forecast)
+from forecasting.features import (
+    CATEGORICAL_FEATURES,
+    FEATURES,
+    NUMERIC_FEATURES,
+    TARGET,
+    add_forecast_features,
+    category_for_aqi,
+    time_split_forecast,
+)
 
 BASE = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE / "data"

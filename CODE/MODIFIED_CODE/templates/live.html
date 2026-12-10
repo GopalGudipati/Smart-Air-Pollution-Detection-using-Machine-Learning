@@ -139,12 +139,15 @@
     const map = L.map('map').setView([21.5, 80.5], 5);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    const points = [];
     cities.forEach(c => {
       if (c.lat === null || c.lat === undefined) return;
+      points.push([c.lat, c.lon]);
       L.marker([c.lat, c.lon]).addTo(map)
         .bindPopup('<b>' + c.city + '</b><br>CAMS PM2.5: ' + (c.pm2_5_cams ?? '-') +
                    ' µg/m³<br>Temp: ' + (c.temp_c ?? '-') + ' °C<br>Humidity: ' + (c.humidity_pct ?? '-') + ' %');
     });
+    if (points.length > 1) { map.fitBounds(points, { padding: [24, 24] }); }
   }
 </script>
 </body>

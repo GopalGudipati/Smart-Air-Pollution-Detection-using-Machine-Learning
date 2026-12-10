@@ -11,18 +11,17 @@ Fixes vs. the original code:
 5. Target is the official CPCB NAQI category (6 classes), not a made-up
    binary cut at PM2.5 > 115.
 """
-from aqi import CATEGORIES, compute_aqi
-
-import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support, confusion_matrix
+from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
+
+from aqi import CATEGORIES, compute_aqi
 
 REQUIRED_COLUMNS = ["City", "Date", "PM2.5", "PM10", "NO", "NO2", "NOx", "NH3",
                     "CO", "SO2", "O3", "Benzene", "Toluene", "Xylene"]

@@ -19,11 +19,12 @@
 <body>
 <main>
   <p><a href="/">Home</a> &middot; <a href="/prediction">Detect (Level 1)</a> &middot; <a href="/live">Live Dashboard (Level 3)</a></p>
-  <h1>Hourly AQI Forecast &mdash; Level 2 / 3.5</h1>
+  <h1>Hourly AQI Forecast &mdash; Levels 2&ndash;3.12</h1>
   <p>Direct forecast model (CatBoost selected automatically per horizon) trained on
      official CPCB hourly AQI (city median across stations, 2017&ndash;2023) plus
      Open-Meteo ERA5 weather. Choose a data mode: the original dataset origin (2023),
-     the fresher CPCB measured snapshot (Jan 2026), or experimental live CAMS (today).</p>
+     the fresher CPCB measured snapshot (Jan 2026), experimental live CAMS (today),
+     or measured OpenAQ stations (needs API key).</p>
 
   <form method="post" action="{{ url_for('forecast') }}">
     <label for="city">City</label>

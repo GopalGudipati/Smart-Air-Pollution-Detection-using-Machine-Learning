@@ -112,7 +112,7 @@ def evaluate_horizon(grid, info, horizon, retrain=True):
         print(f"  snapshot holdout n={fh['n_origins']}: shipped RMSE={fh['shipped_model']['rmse']:.1f} "
               f"vs persistence RMSE={fh['persistence']['rmse']:.1f}")
     else:
-        print(f"  snapshot holdout: no origins (segment shorter than horizon)")
+        print("  snapshot holdout: no origins (segment shorter than horizon)")
     oh = result["future_holdout_openaq_segment"]
     if oh and oh["shipped_model"]:
         print(f"  OpenAQ-segment holdout n={oh['n_origins']}: shipped RMSE={oh['shipped_model']['rmse']:.1f} "

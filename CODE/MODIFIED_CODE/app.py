@@ -23,8 +23,7 @@ import pandas as pd
 from flask import Flask, Response, render_template, request
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, SENSITIVE_GROUPS, advisory_for
-from ml_pipeline import (ALGO_NAMES, FEATURES, NUMERIC_FEATURES,
-                         preprocess_dataframe, time_split, train_and_evaluate)
+from ml_pipeline import FEATURES, NUMERIC_FEATURES, preprocess_dataframe, time_split, train_and_evaluate
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"

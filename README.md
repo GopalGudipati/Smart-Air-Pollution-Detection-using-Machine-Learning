@@ -21,6 +21,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.12 — Prediction intervals + CSV export** | CatBoost q10/q90 intervals for +24h (76–80% coverage on future segments; endpoint-blending shown to destroy coverage), shown in dataset mode; CSV export of forecasts. | `forecasting/quantile_evaluation.py`, `notebooks/11_*.ipynb` |
 | **3.13 — Submission docs refreshed** | Updated documentation, PPT (16 slides) and abstract generated programmatically from the metrics artifacts; originals preserved. | `scripts/generate_submission_docs.py`, `DOCUMENTATION/Air-DOC_UPDATED.docx`, `PPT/Final PPT_UPDATED.pptx` |
 | **3.14 — Evaluation matrix completed** | Level-1 classifier on future Jan-2026 days (77.5% acc); +72h quantile intervals (69–77% coverage) in app. | `forecasting/level1_future_evaluation.py`, `notebooks/12_*.ipynb` |
+| **3.15 — Lint + visual QA** | Ruff enforced in CI (65 findings fixed); browser visual QA of all pages with contrast/nav/map-fit fixes. | `pyproject.toml`, `.github/workflows/tests.yml` (lint job) |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`

@@ -58,16 +58,16 @@ def sub_index(pollutant, concentration):
         c = float(concentration)
     except (TypeError, ValueError):
         return None
-    if c != c or c < 0:  # NaN or negative
+    if c != c or c < 0:  # NaN (c != c) or negative
         return None
     uppers = BREAKPOINTS[pollutant]
-    lo_c, lo_i = 0.0, 0
-    for (lo_i, hi_i), hi_c in zip(AQI_BANDS, uppers):
+    prev_c = 0.0  # upper concentration bound of the previous band (0 for the first)
+    for (band_lo, band_hi), hi_c in zip(AQI_BANDS, uppers):
         if c <= hi_c:
-            if hi_c == lo_c:
-                return float(hi_i)
-            return lo_i + (c - lo_c) * (hi_i - lo_i) / (hi_c - lo_c)
-        lo_c, lo_i = hi_c, lo_i
+            if hi_c == prev_c:
+                return float(band_hi)
+            return band_lo + (c - prev_c) * (band_hi - band_lo) / (hi_c - prev_c)
+        prev_c = hi_c
     # Above the last breakpoint: extrapolate on the Severe band slope.
     slope = (AQI_BANDS[-1][1] - AQI_BANDS[-1][0]) / max(uppers[-1] - uppers[-2], 1e-9)
     return AQI_BANDS[-1][0] + (c - uppers[-2]) * slope

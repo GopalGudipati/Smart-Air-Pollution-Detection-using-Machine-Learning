@@ -11,7 +11,6 @@ from unittest import mock
 
 from forecasting import openaq
 
-
 LOCATIONS_PAYLOAD = {
     "meta": {"page": 1, "limit": 100, "found": 1},
     "results": [{

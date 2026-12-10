@@ -33,7 +33,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from aqi import compute_aqi
@@ -338,7 +337,8 @@ def build_openaq_frame(city, days=14, max_locations=15):
         fresh_mask = locations["datetime_last_utc"].map(lambda v: location_is_fresh(v, start))
         if fresh_mask.any():
             locations = locations[fresh_mask].reset_index(drop=True)
-    fmt = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    def fmt(d):
+        return d.strftime("%Y-%m-%dT%H:%M:%SZ")
     per_param = {name: [] for name in PARAM_MAP.values()}
     # Only AQI-relevant sensors for the frame (~5-7 per location; NO/NOx skipped
     # to halve request count against the 60/min free-tier limit).
