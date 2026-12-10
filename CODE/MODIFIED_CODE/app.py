@@ -188,7 +188,7 @@ def forecast():
 
     MODE_NOTES = {
         "dataset": "Origin: last hour of the CPCB 2017-2023 training dataset (measured AQI + ERA5 weather).",
-        "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather). Freshest measured origin available without an API key.",
+        "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather), forecast with the Level-3.7 extended model (retrained incl. that week; see README_LEVEL36/37 for the future-holdout evaluation of the shipped model). Freshest measured origin available without an API key.",
         "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
         "openaq": "Measured ground stations via OpenAQ v3 (requires OPENAQ_API_KEY): last 14 days of hourly measurements near the city aggregated to city-hour median AQI + live weather history. Origin is the latest OpenAQ hour.",
     }
@@ -210,6 +210,12 @@ def forecast():
                                horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
                                msg="Please choose a listed city and horizon.")
     model_path = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}.joblib"
+    if mode == "snapshot":
+        # Deployment model for the snapshot origin: retrained on extended measured
+        # history (incl. the snapshot week itself; its +24h target is beyond training).
+        extended_path = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}_extended.joblib"
+        if extended_path.exists():
+            model_path = extended_path
     if not model_path.exists():
         return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
                                horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
@@ -318,4 +324,5 @@ def live():
 
 
 if __name__ == "__main__":
-    webapp.run(debug=os.environ.get("FLASK_DEBUG", "1") == "1", port=5000)
+    webapp.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"),
+               debug=os.environ.get("FLASK_DEBUG", "1") == "1", port=5000)

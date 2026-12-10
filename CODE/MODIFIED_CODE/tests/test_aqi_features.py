@@ -1,0 +1,75 @@
+"""Unit tests for NAQI computation and Level-2 feature engineering (no network).
+
+Run from MODIFIED_CODE/:  python -m unittest tests.test_aqi_features -v
+"""
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from aqi import compute_aqi, sub_index
+from forecasting.features import add_forecast_features, time_split_forecast
+from forecasting.live_forecast import snapshot_city_hourly_aqi
+
+
+class TestNAQI(unittest.TestCase):
+    def test_pm25_breakpoint_boundaries(self):
+        self.assertEqual(sub_index("PM2.5", 30), 50.0)    # top of Good
+        self.assertEqual(sub_index("PM2.5", 60), 100.0)   # top of Satisfactory
+        self.assertEqual(sub_index("PM2.5", 90), 200.0)   # top of Moderate
+
+    def test_compute_aqi_dominant_and_category(self):
+        aqi, _idx, category, dominant = compute_aqi({"PM2.5": 200, "PM10": 10})
+        self.assertEqual(category, "Very Poor")  # PM2.5 200 -> sub-index ~362
+        self.assertEqual(dominant, "PM2.5")
+        self.assertTrue(350 <= aqi <= 375)
+
+    def test_compute_aqi_missing(self):
+        self.assertEqual(compute_aqi({"PM2.5": None, "PM10": float("nan")}), (None, None, None, None))
+
+
+def _synthetic_city_series(n=400):
+    idx = pd.date_range("2023-01-01", periods=n, freq="h")
+    return pd.DataFrame({
+        "City": "Delhi", "Timestamp": idx,
+        "AQI": np.sin(np.arange(n) / 24) * 30 + 150,
+        "stations_reporting": 5, "temp_c": 25.0, "humidity_pct": 50.0,
+        "wind_speed_kph": 10.0, "wind_direction_deg": 90.0,
+        "pressure_hpa": 1010.0, "precipitation_mm": 0.0,
+    })
+
+
+class TestFeatures(unittest.TestCase):
+    def test_no_future_leakage_alignment(self):
+        df = _synthetic_city_series()
+        f = add_forecast_features(df, horizon=24)
+        row = f.iloc[200]
+        self.assertAlmostEqual(row["AQI_target"], df["AQI"].iloc[224])       # t+24
+        self.assertAlmostEqual(row["AQI_lag1"], df["AQI"].iloc[199])         # t-1
+        self.assertAlmostEqual(row["AQI_roll24_mean"], df["AQI"].iloc[177:201].mean())  # <= t only
+
+    def test_time_split_disjoint(self):
+        f = add_forecast_features(_synthetic_city_series(), horizon=24)
+        train, test, cutoff = time_split_forecast(f)
+        self.assertTrue((train["target_timestamp"] <= cutoff).all())
+        self.assertTrue((test["Timestamp"] >= cutoff).all())
+        self.assertGreater(len(train), 0)
+        self.assertGreater(len(test), 0)
+
+
+class TestSnapshotHourly(unittest.TestCase):
+    def test_city_hourly_median_aqi(self):
+        ts = pd.Timestamp("2026-01-01 05:00", tz="Asia/Kolkata")
+        rows = []
+        for station, pm25 in [("A", 30.0), ("B", 60.0)]:  # row AQIs 50 and 100 -> median 75
+            rows.append({"City": "Delhi", "Station Name": station, "Timestamp": ts,
+                         "PM2.5": pm25, "PM10": 10.0, "NO2": 10.0, "SO2": 5.0, "CO": 0.5, "O3": 10.0, "NH3": 5.0})
+        df = pd.DataFrame(rows)
+        hourly = snapshot_city_hourly_aqi(df, "Delhi")
+        self.assertEqual(len(hourly), 1)
+        self.assertAlmostEqual(float(hourly.iloc[0]["AQI"]), 75.0)
+        self.assertEqual(int(hourly.iloc[0]["stations_reporting"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

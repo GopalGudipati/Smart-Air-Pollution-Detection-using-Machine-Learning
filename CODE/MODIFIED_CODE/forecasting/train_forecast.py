@@ -44,10 +44,12 @@ def regression_metrics(y_true, y_pred):
     y_pred = np.clip(np.asarray(y_pred, dtype=float), 0, None)
     finite = np.isfinite(y_true) & np.isfinite(y_pred)  # persistence can be NaN after long AQI gaps
     y_true, y_pred = y_true[finite], y_pred[finite]
+    # R² is undefined for n<2 or constant y (e.g. one origin per city at +168h) -> None (JSON null)
+    r2 = float(r2_score(y_true, y_pred)) if len(y_true) >= 2 and np.var(y_true) > 0 else None
     return {
         "rmse": float(mean_squared_error(y_true, y_pred) ** 0.5),
         "mae": float(mean_absolute_error(y_true, y_pred)),
-        "r2": float(r2_score(y_true, y_pred)),
+        "r2": r2,
         "n": int(len(y_true)),
     }
 

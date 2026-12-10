@@ -44,7 +44,10 @@ def add_features(df):
         if col in out.columns:
             out[col] = pd.to_numeric(out[col], errors="coerce")
     out["month"] = out["Date"].dt.month
-    out["dayofweek"] = out["Date"].dt.dayofweek
+    try:
+        out["dayofweek"] = out["Date"].dt.day_of_week
+    except AttributeError:  # pandas < 2.2
+        out["dayofweek"] = out["Date"].dt.dayofweek
     return out
 
 

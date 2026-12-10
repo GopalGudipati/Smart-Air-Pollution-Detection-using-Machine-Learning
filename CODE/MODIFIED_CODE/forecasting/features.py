@@ -33,7 +33,11 @@ def add_forecast_features(df, horizon=DEFAULT_HORIZON):
     out["target_timestamp"] = out["Timestamp"] + pd.Timedelta(hours=horizon)
     out["hour"] = out["Timestamp"].dt.hour
     out["month"] = out["Timestamp"].dt.month
-    target_dow = (out["Timestamp"].dt.dayofweek + horizon // 24) % 7
+    try:
+        _dow = out["Timestamp"].dt.day_of_week
+    except AttributeError:  # pandas < 2.2
+        _dow = out["Timestamp"].dt.dayofweek
+    target_dow = (_dow + horizon // 24) % 7
     out["dayofweek_target"] = target_dow
     out["is_weekend_target"] = (target_dow >= 5).astype(int)
 

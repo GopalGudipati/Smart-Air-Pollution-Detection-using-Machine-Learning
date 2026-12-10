@@ -19,10 +19,15 @@ gases). Values are converted to µg/m³ (molar-mass conversion at 25 °C,
 24.45 L/mol) before NAQI computation; CO is then converted µg->mg for aqi.py.
 PM sensors in India report µg/m³ and pass through unchanged.
 
-Caps (documented, for rate limits): locations pages up to 3 (100/page),
-nearest 30 locations per city for hourly history, latest-table up to 12.
+Caps (free tier is 60 req/min, 2,000/hour per key): request starts are paced
+to ~54/min with 429/5xx retry-backoff in _get(); locations cached 30 min;
+latest-table up to 12 fresh locations (24h freshness filter); hourly frame
+uses the nearest 15 fresh locations × AQI-relevant sensors only.
 """
 import os
+import threading
+import time
+import urllib.error
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -63,6 +68,35 @@ def is_configured():
     return get_api_key() is not None
 
 
+# OpenAQ free tier: 60 requests/minute and 2,000/hour per API key (docs/rate-limits).
+# Pace request *starts* to ~54/min across all threads and retry 429/5xx with backoff,
+# so parallel fetching cannot burst past the per-minute limit (observed 429s in testing).
+_RATE_LOCK = threading.Lock()
+_next_slot = [0.0]
+_MIN_INTERVAL = 1.1
+
+
+def _wait_for_slot():
+    with _RATE_LOCK:
+        now = time.monotonic()
+        slot = max(now, _next_slot[0])
+        _next_slot[0] = slot + _MIN_INTERVAL
+    time.sleep(max(0.0, slot - now))
+
+
+def _retry_delay(error, attempt):
+    retry_after = None
+    headers = getattr(error, "headers", None) or getattr(error, "hdrs", None)
+    if headers is not None:
+        try:
+            retry_after = float(headers.get("Retry-After"))
+        except (TypeError, ValueError):
+            retry_after = None
+    if retry_after is not None:
+        return min(retry_after, 60.0)
+    return 20.0 if getattr(error, "code", None) == 429 else min(2.0 ** attempt * 2, 30.0)
+
+
 def _get(path, params=None):
     key = get_api_key()
     if not key:
@@ -75,9 +109,26 @@ def _get(path, params=None):
         url += "?" + urllib.parse.urlencode(params)
     import json as _json
     import urllib.request as _req
-    request = _req.Request(url, headers={"X-API-Key": key, "Accept": "application/json"})
-    with _req.urlopen(request, timeout=90) as response:
-        return _json.loads(response.read().decode("utf-8"))
+    last_exc = None
+    for attempt in range(4):
+        _wait_for_slot()
+        request = _req.Request(url, headers={"X-API-Key": key, "Accept": "application/json"})
+        try:
+            with _req.urlopen(request, timeout=90) as response:
+                return _json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if (exc.code == 429 or exc.code >= 500) and attempt < 3:
+                time.sleep(_retry_delay(exc, attempt))
+                continue
+            raise
+        except urllib.error.URLError as exc:
+            last_exc = exc
+            if attempt < 3:
+                time.sleep(min(2.0 ** attempt * 2, 30.0))
+                continue
+            raise
+    raise last_exc  # pragma: no cover - loop always returns or raises
 
 
 def convert_to_ugm3(value, parameter_name, units):
@@ -193,6 +244,13 @@ def _aqi_from_medians(medians):
 
 # ------------------------------------------------------------------ live calls
 def fetch_city_locations(city, pages=3, radius_m=25000):
+    """Cached (30 min via forecasting.live._cached) geo-radius location search."""
+    from forecasting.live import _cached
+    return _cached(f"openaq_locations:{city}:{pages}:{radius_m}",
+                   lambda: _fetch_city_locations_uncached(city, pages, radius_m))
+
+
+def _fetch_city_locations_uncached(city, pages=3, radius_m=25000):
     lat, lon = CITY_COORDS[city]
     frames = []
     for page in range(1, pages + 1):
@@ -227,7 +285,7 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
     # Cheap pre-filter (no network): fresh by datetimeLast and has NAQI sensors.
     candidates = []
     for _, loc in locations.iterrows():
-        if len(candidates) >= max_locations * 3:
+        if len(candidates) >= max_locations * 2:
             break
         if location_is_fresh(loc.get("datetime_last_utc"), cutoff) and relevant_sensors(loc):
             candidates.append(loc.to_dict())
@@ -254,7 +312,7 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
             "aqi": aqi, "category": category, "dominant": dominant,
         }
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         collected = [row for row in pool.map(_fetch_one, candidates) if row is not None]
     best_by_name = {}
     for row in collected:
@@ -264,14 +322,14 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
     return list(best_by_name.values())[:max_locations]
 
 
-def build_openaq_frame(city, days=14, max_locations=30):
+def build_openaq_frame(city, days=14, max_locations=15):
     """Last `days` of OpenAQ hourly measurements -> Level-2 frame schema (measured).
 
     Weather columns are filled from the Open-Meteo weather-forecast history
     (same source as live mode); AQI is computed from OpenAQ-measured pollutant
     medians across the city's locations each hour.
     """
-    locations = fetch_city_locations(city)
+    locations = fetch_city_locations(city, pages=2)
     if locations.empty:
         raise RuntimeError(f"OpenAQ returned no locations within 25 km of {city}.")
     now = datetime.now(timezone.utc)
@@ -282,10 +340,14 @@ def build_openaq_frame(city, days=14, max_locations=30):
             locations = locations[fresh_mask].reset_index(drop=True)
     fmt = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
     per_param = {name: [] for name in PARAM_MAP.values()}
+    # Only AQI-relevant sensors for the frame (~5-7 per location; NO/NOx skipped
+    # to halve request count against the 60/min free-tier limit).
+    frame_params = {"pm25", "pm10", "no2", "so2", "o3", "co", "nh3"}
     tasks = []
     for _, loc in locations.head(max_locations).iterrows():
         for sensor in relevant_sensors(loc):
-            tasks.append((loc["location_id"], sensor))
+            if sensor["parameter"] in frame_params:
+                tasks.append((loc["location_id"], sensor))
 
     def _fetch_sensor(task):
         location_id, sensor = task
@@ -300,8 +362,9 @@ def build_openaq_frame(city, days=14, max_locations=30):
         series = series.assign(location_id=location_id)
         return sensor["aqi_name"], series
 
-    # Sequential fetching took ~4 min for Delhi; 8 workers keeps order deterministic via map().
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # Parallel fetch, but request starts are paced in _get() to the free-tier
+    # 60/min limit; pool.map() keeps results deterministic.
+    with ThreadPoolExecutor(max_workers=6) as pool:
         for aqi_name, series in pool.map(_fetch_sensor, tasks):
             if series is not None:
                 per_param[aqi_name].append(series)

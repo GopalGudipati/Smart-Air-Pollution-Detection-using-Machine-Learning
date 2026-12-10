@@ -11,7 +11,7 @@ AQI 2017–2023 + ERA5 weather) can now be run from three forecast origins. Pick
 | `live` | **current hour** (cached 30 min) | CAMS-model AQI, last 14 days (NAQI computed from CAMS pollutants) | Open-Meteo weather-forecast history | ⚠️ Experimental demo only — see validation below |
 
 ## Verified runs (2026-12-10)
-- Snapshot mode, +24h: Delhi measured AQI 429.0 → predicted **346.8 (Very Poor)** at 2026-01-02 05:00; Mumbai 101.5 → **119.7 (Moderate)**.
+- Snapshot mode, +24h: Delhi measured AQI 429.0 → predicted **346.8 (Very Poor)** at 2026-01-02 05:00; Mumbai 101.5 → **119.7 (Moderate)**. (Level 3.7: `/forecast` snapshot mode now uses the retrained extended models — Delhi 378.5, Mumbai 134.6 — see `README_LEVEL37.md`.)
 - Live mode, +24h: Delhi CAMS-AQI 118.0 at 2026-12-10 17:00 IST → predicted **179.4 (Moderate)**; Mumbai 156.0 → 157.5 (Moderate). *Values move hourly — rerun to see current ones.*
 - Dataset mode unchanged: Delhi 369 → 362.3 (regression-checked).
 
