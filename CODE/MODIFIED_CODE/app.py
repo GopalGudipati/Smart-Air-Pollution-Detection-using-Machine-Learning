@@ -1,0 +1,301 @@
+"""Air Pollution Detector — Level 1 corrected Flask app.
+
+What was fixed vs. the original TK123941 code:
+- Real measured PM2.5 is used (never PM10*0.75-1.72), and PM2.5 is excluded
+  from model features to avoid target leakage (NAQI is computed from it).
+- dropna() data loss (78.5% of rows, 17/26 cities) replaced by per-city
+  median imputation in ml_pipeline.preprocess_dataframe.
+- Target is the official CPCB NAQI category (Good..Severe), not binary >115.
+- Train/test split is by time, not random shuffle.
+- Models are SAVED pipelines (preprocess + classifier) loaded for prediction;
+  the old code retrained a DecisionTree on every prediction request and
+  printed its result INVERTED (0 as "High Pollution").
+- Duplicate NO2 form field in prediction.html removed; city selected by name.
+"""
+import json
+import os
+import time
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from flask import Flask, render_template, request
+
+from aqi import CATEGORIES, HEALTH_ADVISORY
+from ml_pipeline import (ALGO_NAMES, FEATURES, NUMERIC_FEATURES,
+                         preprocess_dataframe, time_split, train_and_evaluate)
+
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_DIR = BASE_DIR / "models"
+DATA_DIR = BASE_DIR / "data"
+LAST_MODEL = MODEL_DIR / "last_model.joblib"
+DEFAULT_MODEL = MODEL_DIR / "model.joblib"
+METRICS_FILE = MODEL_DIR / "metrics.json"
+FORECAST_MODEL_DIR = BASE_DIR / "models_forecast"
+HOURLY_DATA = DATA_DIR / "hourly_city_aqi_weather.csv.gz"
+_FORECAST_CACHE = {}
+
+webapp = Flask(__name__)
+STATE = {}  # uploaded dataframe + splits for this session (set by /load, /preprocess)
+ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
+
+
+def load_saved_pipeline():
+    for path in (LAST_MODEL, DEFAULT_MODEL):
+        if path.exists():
+            return joblib.load(path)
+    return STATE.get("pipeline")
+
+
+@webapp.route("/")
+def index():
+    return render_template("index.html")
+
+
+@webapp.route("/load", methods=["GET", "POST"])
+def load():
+    if request.method == "POST":
+        file = request.files.get("file")
+        if file is None or file.filename == "":
+            return render_template("load.html", msg="Please choose a CSV file to upload.")
+        try:
+            df = pd.read_csv(file)
+        except Exception as exc:  # unreadable CSV etc. -- tell the user, don't crash silently
+            return render_template("load.html", msg=f"Could not read that file: {exc}")
+        STATE["df"] = df
+        STATE["dataset"] = df.head(100)
+        msg = f"Data Loaded Successfully ({len(df)} rows, {len(df.columns)} columns)"
+        return render_template("load.html", msg=msg)
+    return render_template("load.html")
+
+
+@webapp.route("/view")
+def view():
+    dataset = STATE.get("dataset")
+    if dataset is None:
+        return render_template("load.html", msg="Please upload a dataset first.")
+    return render_template("view.html", columns=dataset.columns.values,
+                           rows=dataset.values.tolist())
+
+
+@webapp.route("/preprocess", methods=["POST", "GET"])
+def preprocess():
+    if request.method == "POST":
+        if "df" not in STATE:
+            return render_template("load.html", msg="Please upload the required dataset first.")
+        try:
+            size = int(request.form.get("split", 20))
+            test_fraction = min(max(size, 5), 50) / 100
+            clean, info = preprocess_dataframe(STATE["df"])
+            train_df, test_df, cutoff = time_split(clean, test_fraction=test_fraction)
+        except Exception as exc:
+            return render_template("preprocess.html", msg=f"Preprocessing failed: {exc}")
+        STATE.update(clean=clean, train=train_df, test=test_df, info=info)
+        DATA_DIR.mkdir(exist_ok=True)
+        clean.to_csv(DATA_DIR / "preprocessed_v2.csv", index=False)
+        msg = (f"Preprocessed: kept {info['rows_kept']}/{info['rows_in']} rows from "
+               f"{len(info['cities'])} cities (per-city median imputation, no mass dropna). "
+               f"Time split at {cutoff.date()}: train={len(train_df)} test={len(test_df)}. "
+               f"NAQI counts: {info['category_counts']}")
+        return render_template("preprocess.html", msg=msg)
+    return render_template("preprocess.html")
+
+
+@webapp.route("/model", methods=["POST", "GET"])
+def model():
+    if request.method == "POST":
+        if "train" not in STATE:
+            return render_template("load.html", msg="Please upload and preprocess a dataset first.")
+        try:
+            choice = int(request.form.get("algo", 0))
+        except ValueError:
+            choice = 0
+        if choice not in ALGO_BY_INT:
+            return render_template("model.html", msg="Please Choose an Algorithm to Train")
+        algo = ALGO_BY_INT[choice]
+        try:
+            pipeline, metrics = train_and_evaluate(STATE["train"], STATE["test"], algo)
+        except ImportError:
+            return render_template("model.html",
+                                   msg="CatBoost is not installed on this server (pip install catboost).")
+        except Exception as exc:
+            return render_template("model.html", msg=f"Training failed: {exc}")
+        STATE["pipeline"] = pipeline
+        MODEL_DIR.mkdir(exist_ok=True)
+        joblib.dump(pipeline, LAST_MODEL)
+        METRICS_FILE.write_text(json.dumps(metrics, indent=2))
+        msg = (f"{metrics['algorithm']} — Accuracy: {metrics['accuracy'] * 100:.2f}%, "
+               f"F1 (macro): {metrics['f1_macro']:.3f}, Precision (macro): {metrics['precision_macro']:.3f}, "
+               f"Recall (macro): {metrics['recall_macro']:.3f}. "
+               f"Model saved; it will be used on the Prediction page.")
+        return render_template("model.html", msg=msg)
+    return render_template("model.html")
+
+
+@webapp.route("/prediction", methods=["GET", "POST"])
+def prediction():
+    if request.method != "POST":
+        return render_template("prediction.html")
+    pipeline = load_saved_pipeline()
+    if pipeline is None:
+        return render_template("prediction.html",
+                               msg="No trained model found. Run train.py or use Model page first.")
+    try:
+        date_value = request.form.get("date") or pd.Timestamp.today().strftime("%Y-%m-%d")
+        parsed_date = pd.to_datetime(date_value)
+        row = {"City": request.form["city"],
+               "month": parsed_date.month, "dayofweek": parsed_date.dayofweek}
+        for field in NUMERIC_FEATURES:
+            if field in ("month", "dayofweek"):
+                continue
+            row[field] = float(request.form[field])
+    except (KeyError, ValueError) as exc:
+        return render_template("prediction.html",
+                               msg=f"Please fill every field with a valid number/date (problem: {exc}).")
+    features = pd.DataFrame([row])[FEATURES]
+    # CatBoost returns a 2-D array from predict(); ravel() handles every model type.
+    category_idx = int(np.asarray(pipeline.predict(features)).ravel()[0])
+    category = CATEGORIES[category_idx]
+    probability = None
+    if hasattr(pipeline, "predict_proba"):
+        try:
+            probability = float(pipeline.predict_proba(features)[0][category_idx])
+        except Exception:
+            probability = None
+    msg = f"Predicted AQI Category: {category}"
+    if probability is not None:
+        msg += f" (confidence {probability * 100:.1f}%)"
+    return render_template("prediction.html", msg=msg, category=category,
+                           advisory=HEALTH_ADVISORY[category])
+
+
+@webapp.route("/forecast", methods=["GET", "POST"])
+def forecast():
+    """Level-2/3.5: hourly AQI forecast. `mode` selects the forecast origin:
+
+    dataset  last hour of the CPCB 2017-2023 training set (measured + ERA5).
+    snapshot last hour of the CPCB measured snapshot week (2026-01-01 IST,
+             city-median AQI from station readings + ERA5 weather).
+    live     EXPERIMENTAL: current hour, features from CAMS-model AQI
+             (last 14 days) + live weather history. CAMS-vs-CPCB validation
+             over the snapshot week gave correlation ~0.25 / RMSE ~110 AQI,
+             so live mode is an indicative demo -- snapshot is preferred.
+    The origin/target times and mode note are shown on the page.
+    """
+    from forecasting.cities import FORECAST_CITIES
+    from forecasting.features import FEATURES, add_forecast_features, category_for_aqi
+
+    MODE_NOTES = {
+        "dataset": "Origin: last hour of the CPCB 2017-2023 training dataset (measured AQI + ERA5 weather).",
+        "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather). Freshest measured origin available without an API key.",
+        "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
+    }
+
+    if request.method != "POST":
+        return render_template("forecast.html", cities=FORECAST_CITIES,
+                               selected_city="Delhi", horizon=24, selected_mode="dataset",
+                               mode_note=MODE_NOTES["dataset"])
+    city = request.form.get("city", "Delhi")
+    mode = request.form.get("mode", "dataset")
+    if mode not in MODE_NOTES:
+        mode = "dataset"
+    try:
+        horizon = int(request.form.get("horizon", 24))
+    except ValueError:
+        horizon = 24
+    if horizon not in (1, 24, 72, 168) or city not in FORECAST_CITIES:
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
+                               msg="Please choose a listed city and horizon.")
+    model_path = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}.joblib"
+    if not model_path.exists():
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
+                               msg="Forecast model not found. Run: python -m forecasting.train_forecast")
+    if model_path not in _FORECAST_CACHE:
+        _FORECAST_CACHE[model_path] = joblib.load(model_path)
+    pipeline = _FORECAST_CACHE[model_path]
+    try:
+        if mode == "snapshot":
+            cache_key = f"snapshot_frame:{city}"
+            if cache_key not in _FORECAST_CACHE:
+                from forecasting.live_forecast import build_snapshot_frame
+                _FORECAST_CACHE[cache_key] = build_snapshot_frame(city)
+            city_rows = _FORECAST_CACHE[cache_key]
+        elif mode == "live":
+            cache_key = f"live_frame:{city}"
+            cached = _FORECAST_CACHE.get(cache_key)
+            if cached is None or (time.monotonic() - cached[0]) >= 1800:
+                from forecasting.live_forecast import build_live_frame
+                _FORECAST_CACHE[cache_key] = (time.monotonic(), build_live_frame(city))
+            city_rows = _FORECAST_CACHE[cache_key][1]
+        else:
+            if "hourly" not in _FORECAST_CACHE:
+                _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"])
+            city_rows = _FORECAST_CACHE["hourly"][_FORECAST_CACHE["hourly"]["City"] == city]
+    except Exception as exc:
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
+                               msg=f"{mode} data could not be built ({exc}). Try snapshot mode.")
+    featured = add_forecast_features(city_rows, horizon=horizon)
+    usable = featured[featured["AQI_current"].notna()]
+    if usable.empty:
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
+                               msg=f"No usable AQI history found for {city} in {mode} mode.")
+    last = usable.iloc[[-1]]
+    predicted = float(np.clip(np.asarray(pipeline.predict(last[FEATURES]), dtype=float).ravel()[0], 0, None))
+    category = category_for_aqi(predicted)
+    recent = (city_rows.dropna(subset=["AQI"]).tail(24)
+              .assign(time_str=lambda d: d["Timestamp"].dt.strftime("%Y-%m-%d %H:%M"))[["time_str", "AQI"]]
+              .values.tolist())
+    return render_template(
+        "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
+        selected_mode=mode, mode_note=MODE_NOTES[mode],
+        origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
+        current_aqi=float(last["AQI_current"].iloc[0]), predicted_aqi=round(predicted, 1),
+        predicted_category=category, advisory=HEALTH_ADVISORY[category], recent_rows=recent)
+
+
+@webapp.route("/live")
+def live():
+    """Level-3 live dashboard: Open-Meteo weather + CAMS forecast (model,
+    labelled as such) and the latest CPCB measured station snapshot with a
+    measured city NAQI. APIs are cached 30 minutes; ?refresh=1 refetches.
+    The CPCB snapshot file downloads itself on first use (~14 MB)."""
+    from forecasting import live as live_mod
+    from forecasting.cities import FORECAST_CITIES
+
+    city = request.args.get("city", "Delhi")
+    if city not in FORECAST_CITIES:
+        city = "Delhi"
+    force = request.args.get("refresh") == "1"
+    msg, dashboard, chart_svg = None, None, ""
+    try:
+        dashboard = live_mod.get_city_dashboard(city, force=force)
+        hourly = dashboard["hourly"]
+        if "pm2_5_cams" in hourly:
+            chart_svg = live_mod.svg_line_chart(
+                hourly["Timestamp"].dt.strftime("%m-%d %H:%M").tolist(),
+                hourly["pm2_5_cams"].tolist(),
+                title=f"{city} CAMS PM2.5 forecast", unit="µg/m³")
+    except Exception as exc:
+        msg = f"Live weather/air-quality fetch failed ({exc}). Check the internet connection and retry."
+    try:
+        all_cities = live_mod.fetch_all_cities_current(force=force)
+    except Exception:
+        all_cities = []
+    snapshot = None
+    try:
+        snapshot = live_mod.snapshot_city_view(live_mod.load_snapshot(), city)
+    except Exception as exc:
+        msg = (msg + " " if msg else "") + f"CPCB snapshot unavailable ({exc})."
+    return render_template(
+        "live.html", cities=FORECAST_CITIES, selected_city=city, msg=msg,
+        dashboard=dashboard, chart_svg=chart_svg, all_cities=all_cities,
+        map_cities=all_cities, snapshot=snapshot)
+
+
+if __name__ == "__main__":
+    webapp.run(debug=os.environ.get("FLASK_DEBUG", "1") == "1", port=5000)

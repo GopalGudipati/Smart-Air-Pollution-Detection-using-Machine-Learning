@@ -1,0 +1,53 @@
+# Smart Air Pollution Detection using Machine Learning
+
+Detection, forecasting, and live monitoring of air pollution (Indian cities) —
+built on the 2018 IJETT base paper *"Detection and Prediction of Air Pollution
+using Machine Learning Models"*, then corrected and extended through four levels.
+
+## Levels in this repo
+
+| Level | What it does | Entry point |
+|---|---|---|
+| **1 — Detection (fixed)** | Predicts the official CPCB **NAQI category** (Good…Severe) from a row of pollutants. Fixes the original bugs: fabricated PM2.5 (`PM10*0.75−1.72`), target leakage, `dropna()` deleting 78.5% of rows, random time-series split, inverted prediction output. | `/prediction`, `CODE/MODIFIED_CODE/train.py` |
+| **2 — Hourly forecasting** | Direct multi-horizon AQI forecasting (+1h/+24h/+72h/+168h) on CPCB hourly AQI (city-median, 10 cities, 2017–2023) + Open-Meteo ERA5 weather. CatBoost best at every horizon: +24h RMSE **38.3**, R² 0.81 vs persistence 43.7. | `/forecast`, `forecasting/train_forecast.py`, `notebooks/02_forecasting.ipynb` |
+| **3 — Live dashboard** | Current weather + CAMS air-quality model forecast (labelled as model), Leaflet map, 7-day chart, and a CPCB **measured** station snapshot with per-city NAQI. | `/live`, `forecasting/live.py` |
+| **3.5 — Live forecast origins** | Runs the Level-2 model from fresh origins: CPCB measured snapshot (Jan 2026) or experimental live CAMS (today), with a quantified CAMS-vs-CPCB validation (corr ≈ 0.25 — live mode is labelled experimental). Hourly ingestion job included. | `/forecast` Data mode, `forecasting/ingest_hourly.py` |
+
+Full details, verified result tables, and limitations per level:
+`CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
+(and the original audit/upgrade plan in `UPGRADE_PLAN.md`).
+
+## Quick start
+
+```powershell
+cd CODE\MODIFIED_CODE
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py        # http://127.0.0.1:5000  ( /prediction · /forecast · /live )
+```
+
+Trained models are committed (`models/`, `models_forecast/`), so the app runs
+out of the box. To retrain: `python train.py --all` (Level 1) and
+`python -m forecasting.train_forecast --horizon 24` (Level 2; data downloads
+itself, cached under `data/`).
+
+## Data sources (all free, no API key)
+
+- **CPCB** hourly AQI + 15-minute snapshot via `Vonter/india-cpcb-aqi` (ODbL; originated from CPCB repositories)
+- **Open-Meteo** archive/forecast APIs (ERA5 weather; CAMS air-quality model — always labelled as model output, never as station measurements)
+- Original daily dataset (2015–2019, 26 cities) in `CODE/Dataset/`
+
+## Repository structure
+
+```
+ABSTRACT/  BASE PAPER/  DOCUMENTATION/  PPT/  DEVELOPER REPORT/   (original project documents)
+CODE/
+  Dataset/                     original daily CSVs (2015-2019)
+  New air pollution data.ipynb original experiment notebook
+  MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
+    app.py  aqi.py  ml_pipeline.py  train.py
+    forecasting/               Level-2/3/3.5 data, features, training, live layer
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast
+    templates/  static/  models/  models_forecast/  data/
+```

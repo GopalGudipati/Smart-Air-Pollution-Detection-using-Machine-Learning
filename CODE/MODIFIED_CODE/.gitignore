@@ -1,0 +1,8 @@
+.venv/
+venv/
+__pycache__/
+catboost_info/
+models/*.joblib
+data/preprocessed_v2.csv
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/

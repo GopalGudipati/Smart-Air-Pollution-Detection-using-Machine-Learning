@@ -1,0 +1,311 @@
+{
+  "fetched_at": "2026-12-10T11:29:51.275969+00:00",
+  "cities_current_cams_weather": [
+    {
+      "city": "Delhi",
+      "lat": 28.6139,
+      "lon": 77.209,
+      "fetched_at": "2026-12-10T11:29:51.275969+00:00",
+      "temp_c": 22.4,
+      "humidity_pct": 56,
+      "wind_speed_kph": 4.8,
+      "pm2_5_cams": 54.9,
+      "pm10_cams": 68.5,
+      "no2_cams": 50.6
+    },
+    {
+      "city": "Mumbai",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "fetched_at": "2026-12-10T11:29:51.248005+00:00",
+      "temp_c": 29.5,
+      "humidity_pct": 54,
+      "wind_speed_kph": 10.8,
+      "pm2_5_cams": 61.9,
+      "pm10_cams": 69.4,
+      "no2_cams": 35.6
+    },
+    {
+      "city": "Bengaluru",
+      "lat": 12.9716,
+      "lon": 77.5946,
+      "fetched_at": "2026-12-10T11:29:51.262162+00:00",
+      "temp_c": 27.2,
+      "humidity_pct": 36,
+      "wind_speed_kph": 13.2,
+      "pm2_5_cams": 17.5,
+      "pm10_cams": 19.6,
+      "no2_cams": 9.8
+    },
+    {
+      "city": "Hyderabad",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "fetched_at": "2026-12-10T11:29:51.296107+00:00",
+      "temp_c": 29.5,
+      "humidity_pct": 32,
+      "wind_speed_kph": 8.3,
+      "pm2_5_cams": 37.3,
+      "pm10_cams": 40.0,
+      "no2_cams": 7.8
+    },
+    {
+      "city": "Chennai",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "fetched_at": "2026-12-10T11:29:51.268193+00:00",
+      "temp_c": 27.5,
+      "humidity_pct": 63,
+      "wind_speed_kph": 12.0,
+      "pm2_5_cams": 35.2,
+      "pm10_cams": 42.5,
+      "no2_cams": 4.8
+    },
+    {
+      "city": "Kolkata",
+      "lat": 22.5726,
+      "lon": 88.3639,
+      "fetched_at": "2026-12-10T11:29:52.563434+00:00",
+      "temp_c": 24.6,
+      "humidity_pct": 60,
+      "wind_speed_kph": 2.6,
+      "pm2_5_cams": 82.4,
+      "pm10_cams": 85.7,
+      "no2_cams": 28.4
+    },
+    {
+      "city": "Pune",
+      "lat": 18.5204,
+      "lon": 73.8567,
+      "fetched_at": "2026-12-10T11:29:52.927993+00:00",
+      "temp_c": 32.4,
+      "humidity_pct": 21,
+      "wind_speed_kph": 8.4,
+      "pm2_5_cams": 25.7,
+      "pm10_cams": 27.1,
+      "no2_cams": 7.2
+    },
+    {
+      "city": "Ahmedabad",
+      "lat": 23.0225,
+      "lon": 72.5714,
+      "fetched_at": "2026-12-10T11:29:52.529323+00:00",
+      "temp_c": 30.7,
+      "humidity_pct": 33,
+      "wind_speed_kph": 4.5,
+      "pm2_5_cams": 40.6,
+      "pm10_cams": 61.7,
+      "no2_cams": 10.2
+    },
+    {
+      "city": "Lucknow",
+      "lat": 26.8467,
+      "lon": 80.9462,
+      "fetched_at": "2026-12-10T11:29:52.580634+00:00",
+      "temp_c": 23.5,
+      "humidity_pct": 42,
+      "wind_speed_kph": 4.4,
+      "pm2_5_cams": 49.5,
+      "pm10_cams": 54.9,
+      "no2_cams": 21.6
+    },
+    {
+      "city": "Patna",
+      "lat": 25.5941,
+      "lon": 85.1376,
+      "fetched_at": "2026-12-10T11:29:52.631845+00:00",
+      "temp_c": 21.0,
+      "humidity_pct": 67,
+      "wind_speed_kph": 2.4,
+      "pm2_5_cams": 74.5,
+      "pm10_cams": 79.4,
+      "no2_cams": 25.2
+    }
+  ],
+  "cpcb_snapshot_period_ist": [
+    "2025-12-25 05:15:00+05:30",
+    "2026-01-01 05:15:00+05:30"
+  ],
+  "cpcb_snapshot_city_naqi": {
+    "Delhi": {
+      "stations": 40,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 271.0,
+        "PM10": 401.9,
+        "NO": 12.9,
+        "NO2": 51.05,
+        "NOx": 38.36,
+        "NH3": 55.4,
+        "SO2": 12.7,
+        "CO": 1.8,
+        "O3": 8.02
+      },
+      "aqi": 417,
+      "category": "Severe",
+      "dominant": "PM2.5"
+    },
+    "Mumbai": {
+      "stations": 27,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 43.94,
+        "PM10": 91.91,
+        "NO": 15.8,
+        "NO2": 43.28,
+        "NOx": 46.51,
+        "NH3": 23.7,
+        "SO2": 7.05,
+        "CO": 0.95,
+        "O3": 6.94
+      },
+      "aqi": 92,
+      "category": "Satisfactory",
+      "dominant": "PM10"
+    },
+    "Bengaluru": {
+      "stations": 13,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 60.9,
+        "PM10": 140.06,
+        "NO": 5.85,
+        "NO2": 16.79,
+        "NOx": 23.16,
+        "NH3": 12.53,
+        "SO2": 5.45,
+        "CO": 0.64,
+        "O3": 21.43
+      },
+      "aqi": 127,
+      "category": "Moderate",
+      "dominant": "PM10"
+    },
+    "Hyderabad": {
+      "stations": 14,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 38.8,
+        "PM10": 92.94,
+        "NO": 6.89,
+        "NO2": 12.63,
+        "NOx": 15.77,
+        "NH3": 13.5,
+        "SO2": 7.72,
+        "CO": 0.79,
+        "O3": 17.36
+      },
+      "aqi": 93,
+      "category": "Satisfactory",
+      "dominant": "PM10"
+    },
+    "Chennai": {
+      "stations": 8,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 46.41,
+        "PM10": 90.75,
+        "NO": 3.71,
+        "NO2": 7.0,
+        "NOx": 12.74,
+        "NH3": 12.81,
+        "SO2": 7.11,
+        "CO": 0.78,
+        "O3": 17.28
+      },
+      "aqi": 91,
+      "category": "Satisfactory",
+      "dominant": "PM10"
+    },
+    "Kolkata": {
+      "stations": 7,
+      "latest_time": "2026-01-01 05:00:00+05:30",
+      "medians": {
+        "PM2.5": 136.96,
+        "PM10": 221.79,
+        "NO": 44.4,
+        "NO2": 45.74,
+        "NOx": 53.47,
+        "NH3": 38.19,
+        "SO2": 8.2,
+        "CO": 2.02,
+        "O3": 9.45
+      },
+      "aqi": 314,
+      "category": "Very Poor",
+      "dominant": "PM2.5"
+    },
+    "Pune": {
+      "stations": 9,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 77.75,
+        "PM10": 165.93,
+        "NO": 11.5,
+        "NO2": 41.09,
+        "NOx": 27.4,
+        "NH3": 25.62,
+        "SO2": 2.54,
+        "CO": 2.14,
+        "O3": 17.31
+      },
+      "aqi": 160,
+      "category": "Moderate",
+      "dominant": "PM2.5"
+    },
+    "Ahmedabad": {
+      "stations": 8,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 100.12,
+        "PM10": 184.99,
+        "NO": 7.31,
+        "NO2": 46.4,
+        "NOx": 32.31,
+        "NH3": 57.18,
+        "SO2": 20.46,
+        "CO": 0.65,
+        "O3": 13.46
+      },
+      "aqi": 234,
+      "category": "Poor",
+      "dominant": "PM2.5"
+    },
+    "Lucknow": {
+      "stations": 6,
+      "latest_time": "2026-01-01 05:15:00+05:30",
+      "medians": {
+        "PM2.5": 75.32,
+        "PM10": 110.86,
+        "NO": 11.28,
+        "NO2": 21.24,
+        "NOx": 19.88,
+        "NH3": 24.17,
+        "SO2": 10.07,
+        "CO": 0.59,
+        "O3": 10.43
+      },
+      "aqi": 152,
+      "category": "Moderate",
+      "dominant": "PM2.5"
+    },
+    "Patna": {
+      "stations": 6,
+      "latest_time": "2026-01-01 05:00:00+05:30",
+      "medians": {
+        "PM2.5": 80.4,
+        "PM10": 137.1,
+        "NO": 7.96,
+        "NO2": 16.88,
+        "NOx": 19.13,
+        "NH3": 19.76,
+        "SO2": 8.52,
+        "CO": 1.44,
+        "O3": 22.65
+      },
+      "aqi": 168,
+      "category": "Moderate",
+      "dominant": "PM2.5"
+    }
+  }
+}

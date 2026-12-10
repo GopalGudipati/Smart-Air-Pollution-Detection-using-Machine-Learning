@@ -1,0 +1,165 @@
+"""Level-3.5: feed fresh origins into the Level-2 forecaster.
+
+Three origins/modes, all producing the same frame schema the Level-2
+features expect (City, Timestamp, AQI, stations_reporting, weather...):
+
+``dataset``  (existing behaviour) Last hour of the 2017-2023 CPCB training set.
+``snapshot`` Measured CPCB 15-min snapshot (Dec 2025 week) aggregated to
+             city-hour median AQI (per-row NAQI via aqi.py, then hourly
+             median), ERA5 weather for that week. Origin = 2026-01-01.
+             This is the freshest *measured* origin available keyless.
+``live``     Experimental: last 14 days of CAMS-model AQI (computed from
+             CAMS PM2.5/PM10/NO2/SO2/O3/CO with the same NAQI breakpoints)
+             + Open-Meteo weather-forecast API history, origin = current
+             hour. CAMS is a ~45 km model over India, not ground truth, and
+             the Level-2 model was trained on CPCB measurements -- expect
+             domain shift. ``validate_cams_vs_snapshot`` quantifies it.
+
+CPCB direct-portal ingestion was probed 2026-12-10: the dataRepository
+endpoints used by Vonter/india-cpcb-aqi's fetch.py now return HTTP 404
+(the CCR portal was redesigned), so the snapshot file is the reliable
+measured source. See README_LEVEL35.md.
+"""
+import urllib.parse
+
+import numpy as np
+import pandas as pd
+
+from aqi import compute_aqi
+from forecasting import live as live_mod
+from forecasting.cities import CITY_COORDS
+from forecasting.data import fetch_weather_city
+
+AQ_VARS = "pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide"
+AQ_RENAME = {"pm2_5": "pm2_5_cams", "pm10": "pm10_cams", "nitrogen_dioxide": "no2_cams",
+             "ozone": "o3_cams", "sulphur_dioxide": "so2_cams", "carbon_monoxide": "co_cams_ugm3"}
+
+
+def _aqi_from_pollutant_rows(df, column_map):
+    """column_map: NAQI pollutant -> source column. Returns int AQI (capped 500) or NaN."""
+    sub = pd.DataFrame({aqi_col: df[src] for aqi_col, src in column_map.items() if src in df.columns})
+    if "CO" in sub.columns and "co_cams_ugm3" in column_map.values():
+        sub["CO"] = pd.to_numeric(sub["CO"], errors="coerce") / 1000.0  # CAMS CO is µg/m³; NAQI uses mg/m³
+    labels = sub.apply(compute_aqi, axis=1, result_type="expand")
+    return pd.to_numeric(labels[0], errors="coerce")
+
+
+def _complete_hourly_grid(frame):
+    if frame.empty:
+        return frame
+    frame = frame.sort_values("Timestamp").drop_duplicates(subset=["Timestamp"], keep="last")
+    full = pd.date_range(frame["Timestamp"].min(), frame["Timestamp"].max(), freq="h")
+    out = frame.set_index("Timestamp").reindex(full)
+    out.index.name = "Timestamp"
+    return out.reset_index()
+
+
+# ------------------------------------------------------------------ snapshot
+def snapshot_city_hourly_aqi(snapshot_df, city):
+    """City-hour median measured AQI from the 15-min CPCB snapshot."""
+    sub = snapshot_df[snapshot_df["City"] == city].copy()
+    if sub.empty:
+        return sub
+    sub["AQI_row"] = _aqi_from_pollutant_rows(
+        sub, {"PM2.5": "PM2.5", "PM10": "PM10", "NO2": "NO2", "SO2": "SO2",
+              "CO": "CO", "O3": "O3", "NH3": "NH3"})
+    sub["Hour"] = sub["Timestamp"].dt.floor("h").dt.tz_localize(None)
+    hourly = (sub.dropna(subset=["AQI_row"])
+              .groupby("Hour", as_index=False)
+              .agg(AQI=("AQI_row", "median"),
+                   stations_reporting=("Station Name", "nunique")))
+    hourly = hourly.rename(columns={"Hour": "Timestamp"})
+    hourly["City"] = city
+    return hourly[["City", "Timestamp", "AQI", "stations_reporting"]]
+
+
+def build_snapshot_frame(city, snapshot_df=None):
+    """Measured snapshot week + ERA5 weather, ready for add_forecast_features."""
+    if snapshot_df is None:
+        snapshot_df = live_mod.load_snapshot()
+    hourly = snapshot_city_hourly_aqi(snapshot_df, city)
+    if hourly.empty:
+        return hourly
+    weather = fetch_weather_city(city, hourly["Timestamp"].min().date().isoformat(),
+                                 hourly["Timestamp"].max().date().isoformat())
+    merged = hourly.merge(weather, on=["City", "Timestamp"], how="left")
+    return _complete_hourly_grid(merged.sort_values("Timestamp"))
+
+
+# ------------------------------------------------------------------ live CAMS
+def _fetch_openmeteo_hourly(base_url, params):
+    url = base_url + "?" + urllib.parse.urlencode(params)
+    payload = live_mod._fetch_json(url, timeout=90)
+    hourly = payload.get("hourly", {})
+    df = pd.DataFrame(hourly)
+    if "time" not in df.columns:
+        return pd.DataFrame(columns=["Timestamp"])
+    df["Timestamp"] = pd.to_datetime(df["time"], errors="coerce")
+    return df
+
+
+def fetch_cams_hourly(city, extra_params):
+    lat, lon = CITY_COORDS[city]
+    params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
+              "hourly": AQ_VARS, **extra_params}
+    raw = _fetch_openmeteo_hourly("https://air-quality-api.open-meteo.com/v1/air-quality", params)
+    if raw.empty:
+        return raw
+    return raw.rename(columns=AQ_RENAME)
+
+
+def build_live_frame(city, days=14):
+    """Last `days` of CAMS-derived AQI + weather-forecast-API history to now."""
+    now_hour = pd.Timestamp.now(tz="Asia/Kolkata").floor("h").tz_localize(None)
+    aq = fetch_cams_hourly(city, {"past_days": days, "forecast_days": 1})
+    aq["AQI"] = _aqi_from_pollutant_rows(
+        aq, {"PM2.5": "pm2_5_cams", "PM10": "pm10_cams", "NO2": "no2_cams",
+             "SO2": "so2_cams", "CO": "co_cams_ugm3", "O3": "o3_cams"})
+    lat, lon = CITY_COORDS[city]
+    weather_vars = ("temperature_2m,relative_humidity_2m,wind_speed_10m,"
+                    "wind_direction_10m,surface_pressure,precipitation")
+    w_params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
+                "hourly": weather_vars, "past_days": days, "forecast_days": 1}
+    w_raw = _fetch_openmeteo_hourly("https://api.open-meteo.com/v1/forecast", w_params)
+    weather = w_raw.rename(columns={
+        "temperature_2m": "temp_c", "relative_humidity_2m": "humidity_pct",
+        "wind_speed_10m": "wind_speed_kph", "wind_direction_10m": "wind_direction_deg",
+        "surface_pressure": "pressure_hpa", "precipitation": "precipitation_mm"})
+    keep_w = ["Timestamp", "temp_c", "humidity_pct", "wind_speed_kph",
+              "wind_direction_deg", "pressure_hpa", "precipitation_mm"]
+    weather = weather[[c for c in keep_w if c in weather.columns]]
+    merged = aq.merge(weather, on="Timestamp", how="outer")
+    merged = merged[(merged["Timestamp"] >= now_hour - pd.Timedelta(days=days)) &
+                    (merged["Timestamp"] <= now_hour)]
+    merged["City"] = city
+    merged["stations_reporting"] = np.nan  # CAMS is a grid model; no stations report it
+    frame = merged[["City", "Timestamp", "AQI", "stations_reporting"] +
+                   [c for c in keep_w if c != "Timestamp" and c in merged.columns]]
+    return _complete_hourly_grid(frame.sort_values("Timestamp"))
+
+
+# ------------------------------------------------------------------ validation
+def validate_cams_vs_snapshot(city, snapshot_df=None):
+    """Domain-shift check: CAMS-derived AQI vs measured CPCB AQI over the snapshot week."""
+    if snapshot_df is None:
+        snapshot_df = live_mod.load_snapshot()
+    measured = snapshot_city_hourly_aqi(snapshot_df, city)
+    if measured.empty:
+        return None
+    aq = fetch_cams_hourly(city, {"start_date": measured["Timestamp"].min().date().isoformat(),
+                                  "end_date": measured["Timestamp"].max().date().isoformat()})
+    aq["AQI_cams"] = _aqi_from_pollutant_rows(
+        aq, {"PM2.5": "pm2_5_cams", "PM10": "pm10_cams", "NO2": "no2_cams",
+             "SO2": "so2_cams", "CO": "co_cams_ugm3", "O3": "o3_cams"})
+    both = measured.merge(aq[["Timestamp", "AQI_cams"]], on="Timestamp", how="inner").dropna()
+    if len(both) < 24:
+        return {"city": city, "n_hours": int(len(both)), "note": "insufficient overlap"}
+    diff = both["AQI_cams"] - both["AQI"]
+    return {
+        "city": city, "n_hours": int(len(both)),
+        "correlation": float(both["AQI"].corr(both["AQI_cams"])),
+        "rmse": float(np.sqrt((diff ** 2).mean())),
+        "mae": float(diff.abs().mean()),
+        "bias_cams_minus_cpcb": float(diff.mean()),
+        "mean_cpcb_aqi": float(both["AQI"].mean()), "mean_cams_aqi": float(both["AQI_cams"].mean()),
+    }

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Air Pollution Forecast (Level 2)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0b2239; color: #eaf2f8; margin: 0; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
+    a { color: #7fd4ff; }
+    select, button { font-size: 16px; padding: 8px 10px; margin: 4px 6px 12px 0; }
+    button { background: #117a65; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+    .card { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 18px 22px; margin-top: 18px; }
+    .big { font-size: 30px; font-weight: bold; color: #7fd4ff; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border-bottom: 1px solid rgba(255,255,255,0.18); padding: 6px 8px; text-align: left; }
+    .note { color: #bcd3e6; font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">Home</a> &middot; <a href="/prediction">Detect (Level 1)</a> &middot; <a href="/live">Live Dashboard (Level 3)</a></p>
+  <h1>Hourly AQI Forecast &mdash; Level 2 / 3.5</h1>
+  <p>Direct forecast model (CatBoost selected automatically per horizon) trained on
+     official CPCB hourly AQI (city median across stations, 2017&ndash;2023) plus
+     Open-Meteo ERA5 weather. Choose a data mode: the original dataset origin (2023),
+     the fresher CPCB measured snapshot (Jan 2026), or experimental live CAMS (today).</p>
+
+  <form method="post" action="{{ url_for('forecast') }}">
+    <label for="city">City</label>
+    <select name="city" id="city">
+      {% for c in cities %}
+      <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+    <label for="horizon">Horizon</label>
+    <select name="horizon" id="horizon">
+      {% for h in [1, 24, 72, 168] %}
+      <option value="{{ h }}" {% if h == horizon %}selected{% endif %}>+{{ h }}h</option>
+      {% endfor %}
+    </select>
+    <label for="mode">Data mode</label>
+    <select name="mode" id="mode">
+      <option value="dataset" {% if selected_mode == 'dataset' %}selected{% endif %}>Dataset 2017-2023 (measured)</option>
+      <option value="snapshot" {% if selected_mode == 'snapshot' %}selected{% endif %}>CPCB snapshot Jan 2026 (measured)</option>
+      <option value="live" {% if selected_mode == 'live' %}selected{% endif %}>Live CAMS today (experimental)</option>
+    </select>
+    <button type="submit">Forecast</button>
+  </form>
+  <p class="note">{{ mode_note }}</p>
+
+  {% if msg %}<p><strong>{{ msg }}</strong></p>{% endif %}
+
+  {% if predicted_category %}
+  <div class="card">
+    <div><span class="big">{{ predicted_aqi }}</span> &mdash; {{ predicted_category }} AQI
+         ({{ selected_city }}, +{{ horizon }}h)</div>
+    <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
+       Target time: <strong>{{ target_time }}</strong></p>
+    <p>{{ advisory }}</p>
+    <p class="note">{{ mode_note }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Last 24 observed hours ({{ selected_city }})</h2>
+    <table>
+      <tr><th>Timestamp</th><th>AQI</th></tr>
+      {% for t, aqi in recent_rows %}
+      <tr><td>{{ t }}</td><td>{{ aqi|round(1) }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+</main>
+</body>
+</html>

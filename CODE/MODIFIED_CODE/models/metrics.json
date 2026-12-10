@@ -1,0 +1,319 @@
+{
+  "best_algorithm": "catboost",
+  "split_cutoff": "2019-11-07",
+  "data_info": {
+    "rows_in": 29531,
+    "rows_kept": 29531,
+    "cities": [
+      "Ahmedabad",
+      "Aizawl",
+      "Amaravati",
+      "Amritsar",
+      "Bengaluru",
+      "Bhopal",
+      "Brajrajnagar",
+      "Chandigarh",
+      "Chennai",
+      "Coimbatore",
+      "Delhi",
+      "Ernakulam",
+      "Gurugram",
+      "Guwahati",
+      "Hyderabad",
+      "Jaipur",
+      "Jorapokhar",
+      "Kochi",
+      "Kolkata",
+      "Lucknow",
+      "Mumbai",
+      "Patna",
+      "Shillong",
+      "Talcher",
+      "Thiruvananthapuram",
+      "Visakhapatnam"
+    ],
+    "columns_high_missing_imputed": [
+      "Xylene"
+    ],
+    "date_min": "2015-01-01",
+    "date_max": "2020-07-01",
+    "category_counts": {
+      "Good": 2472,
+      "Satisfactory": 9383,
+      "Moderate": 10276,
+      "Poor": 3405,
+      "Very Poor": 3036,
+      "Severe": 959
+    }
+  },
+  "results": {
+    "lr": {
+      "accuracy": 0.7139945652173914,
+      "precision_macro": 0.5537273944522211,
+      "recall_macro": 0.674406475343253,
+      "f1_macro": 0.5758346002276405,
+      "confusion_matrix": [
+        [
+          891,
+          79,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          337,
+          1566,
+          229,
+          37,
+          10,
+          6
+        ],
+        [
+          19,
+          88,
+          1373,
+          165,
+          149,
+          56
+        ],
+        [
+          0,
+          1,
+          150,
+          128,
+          123,
+          26
+        ],
+        [
+          0,
+          0,
+          33,
+          73,
+          196,
+          95
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          6,
+          50
+        ]
+      ],
+      "classes": [
+        "Good",
+        "Satisfactory",
+        "Moderate",
+        "Poor",
+        "Very Poor",
+        "Severe"
+      ],
+      "algorithm": "Logistic Regression",
+      "train_rows": 23643,
+      "test_rows": 5888
+    },
+    "rf": {
+      "accuracy": 0.8709239130434783,
+      "precision_macro": 0.8133309140405444,
+      "recall_macro": 0.7371418015522285,
+      "f1_macro": 0.7506571708851656,
+      "confusion_matrix": [
+        [
+          875,
+          96,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          53,
+          2100,
+          32,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          42,
+          1759,
+          17,
+          28,
+          0
+        ],
+        [
+          0,
+          1,
+          255,
+          75,
+          97,
+          0
+        ],
+        [
+          0,
+          0,
+          90,
+          23,
+          277,
+          7
+        ],
+        [
+          0,
+          0,
+          5,
+          0,
+          10,
+          42
+        ]
+      ],
+      "classes": [
+        "Good",
+        "Satisfactory",
+        "Moderate",
+        "Poor",
+        "Very Poor",
+        "Severe"
+      ],
+      "algorithm": "Random Forest",
+      "train_rows": 23643,
+      "test_rows": 5888
+    },
+    "dt": {
+      "accuracy": 0.8153872282608695,
+      "precision_macro": 0.6841299588741653,
+      "recall_macro": 0.7193162540572174,
+      "f1_macro": 0.6923893591469038,
+      "confusion_matrix": [
+        [
+          775,
+          172,
+          20,
+          4,
+          0,
+          0
+        ],
+        [
+          44,
+          1981,
+          144,
+          13,
+          2,
+          1
+        ],
+        [
+          1,
+          35,
+          1596,
+          133,
+          73,
+          12
+        ],
+        [
+          0,
+          1,
+          185,
+          157,
+          80,
+          5
+        ],
+        [
+          0,
+          0,
+          51,
+          57,
+          249,
+          40
+        ],
+        [
+          0,
+          0,
+          2,
+          1,
+          11,
+          43
+        ]
+      ],
+      "classes": [
+        "Good",
+        "Satisfactory",
+        "Moderate",
+        "Poor",
+        "Very Poor",
+        "Severe"
+      ],
+      "algorithm": "Decision Tree",
+      "train_rows": 23643,
+      "test_rows": 5888
+    },
+    "catboost": {
+      "accuracy": 0.8688858695652174,
+      "precision_macro": 0.7443909175198029,
+      "recall_macro": 0.8144675167318938,
+      "f1_macro": 0.7723842770950249,
+      "confusion_matrix": [
+        [
+          960,
+          11,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          106,
+          2040,
+          35,
+          4,
+          0,
+          0
+        ],
+        [
+          4,
+          50,
+          1563,
+          172,
+          59,
+          2
+        ],
+        [
+          0,
+          1,
+          117,
+          217,
+          90,
+          3
+        ],
+        [
+          0,
+          0,
+          24,
+          54,
+          285,
+          34
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          6,
+          51
+        ]
+      ],
+      "classes": [
+        "Good",
+        "Satisfactory",
+        "Moderate",
+        "Poor",
+        "Very Poor",
+        "Severe"
+      ],
+      "algorithm": "CatBoost",
+      "train_rows": 23643,
+      "test_rows": 5888
+    }
+  }
+}

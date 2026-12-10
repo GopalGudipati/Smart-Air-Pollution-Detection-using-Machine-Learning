@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Live Air Quality Dashboard (Level 3)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    body { font-family: Arial, sans-serif; background: #0b2239; color: #eaf2f8; margin: 0; }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 52px; }
+    a { color: #7fd4ff; }
+    select, button { font-size: 16px; padding: 8px 10px; margin: 4px 6px 12px 0; }
+    button { background: #117a65; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+    .card { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 18px 22px; margin-top: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .stat { background: rgba(255,255,255,0.07); border-radius: 8px; padding: 12px 16px; }
+    .stat b { display: block; font-size: 24px; color: #ffb347; margin-top: 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+    th, td { border-bottom: 1px solid rgba(255,255,255,0.18); padding: 6px 8px; text-align: left; }
+    .note { color: #bcd3e6; font-size: 14px; }
+    .warn { color: #ffd166; }
+    #map { height: 340px; border-radius: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">Home</a> &middot; <a href="/prediction">Detect (Level 1)</a> &middot; <a href="/forecast">Forecast (Level 2)</a></p>
+  <h1>Live Air Quality Dashboard &mdash; Level 3</h1>
+
+  <form method="get" action="{{ url_for('live') }}">
+    <label for="city">City</label>
+    <select name="city" id="city">
+      {% for c in cities %}
+      <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Show city</button>
+    <button type="submit" name="refresh" value="1">Refresh live data</button>
+  </form>
+  {% if msg %}<p class="warn"><strong>{{ msg }}</strong></p>{% endif %}
+
+  {% if dashboard %}
+  <div class="card">
+    <h2>{{ selected_city }} &mdash; current conditions</h2>
+    <p class="note">Fetched {{ dashboard.fetched_at }} (UTC) from Open-Meteo. Weather is a forecast-model
+       estimate for the city centre; air-quality values prefixed CAMS are the Copernicus model
+       (~45 km over India), <strong>not</strong> CPCB station measurements.</p>
+    <div class="grid">
+      <div class="stat">Temperature<b>{{ dashboard.weather_current.temperature_2m|round(1) }} °C</b></div>
+      <div class="stat">Humidity<b>{{ dashboard.weather_current.relative_humidity_2m|round(0) }} %</b></div>
+      <div class="stat">Wind<b>{{ dashboard.weather_current.wind_speed_10m|round(1) }} km/h</b></div>
+      <div class="stat">Pressure<b>{{ dashboard.weather_current.surface_pressure|round(0) }} hPa</b></div>
+      <div class="stat">CAMS PM2.5<b>{{ dashboard.aq_current.pm2_5|round(1) }} µg/m³</b></div>
+      <div class="stat">CAMS PM10<b>{{ dashboard.aq_current.pm10|round(1) }} µg/m³</b></div>
+      <div class="stat">CAMS NO₂<b>{{ dashboard.aq_current.nitrogen_dioxide|round(1) }} µg/m³</b></div>
+      <div class="stat">CAMS O₃<b>{{ dashboard.aq_current.ozone|round(1) }} µg/m³</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>CAMS PM2.5 forecast &mdash; next 7 days (model, not measurement)</h2>
+    {{ chart_svg|safe }}
+    <p class="note">For a measurement-based forecast from CPCB history, use the
+       <a href="/forecast">Level-2 forecast page</a>.</p>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Map &mdash; all dashboard cities (CAMS PM2.5 now)</h2>
+    <div id="map"></div>
+    <p class="note">Map tiles need internet. If the map stays blank, use the table below.</p>
+  </div>
+
+  <div class="card">
+    <h2>All cities now (Open-Meteo / CAMS)</h2>
+    <table>
+      <tr><th>City</th><th>Temp °C</th><th>Humidity %</th><th>Wind km/h</th><th>CAMS PM2.5 µg/m³</th><th>CAMS PM10 µg/m³</th><th>CAMS NO₂ µg/m³</th></tr>
+      {% for r in all_cities %}
+      <tr><td><a href="/live?city={{ r.city }}">{{ r.city }}</a></td><td>{{ r.temp_c if r.temp_c is not none else '-' }}</td>
+          <td>{{ r.humidity_pct if r.humidity_pct is not none else '-' }}</td><td>{{ r.wind_speed_kph if r.wind_speed_kph is not none else '-' }}</td>
+          <td>{{ r.pm2_5_cams if r.pm2_5_cams is not none else '-' }}</td><td>{{ r.pm10_cams if r.pm10_cams is not none else '-' }}</td>
+          <td>{{ r.no2_cams if r.no2_cams is not none else '-' }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if snapshot %}
+  <div class="card">
+    <h2>CPCB measured snapshot &mdash; {{ selected_city }}</h2>
+    <p>Latest station readings from the CPCB 15-minute file
+       (<strong>{{ snapshot.period_start }}</strong> to <strong>{{ snapshot.period_end }}</strong>, IST;
+        {{ snapshot.stations }} stations in {{ selected_city }}).
+       City NAQI from the median of each station's latest reading:
+       <strong>{{ snapshot.aqi }} &mdash; {{ snapshot.category }}</strong>
+       (dominant pollutant: {{ snapshot.dominant }}).<br>
+       <span class="note">{{ snapshot.advisory }} This file is a one-week snapshot (Dec 2025), not live telemetry.</span></p>
+    <table>
+      <tr><th>Station</th><th>Latest (IST)</th><th>PM2.5</th><th>PM10</th><th>NO₂</th><th>SO₂</th><th>CO mg/m³</th><th>O₃</th><th>Temp °C</th></tr>
+      {% for s in snapshot.station_rows %}
+      <tr><td>{{ s.station }}</td><td>{{ s.time }}</td><td>{{ s['PM2.5'] if s['PM2.5'] is not none else '-' }}</td>
+          <td>{{ s.PM10 if s.PM10 is not none else '-' }}</td><td>{{ s.NO2 if s.NO2 is not none else '-' }}</td>
+          <td>{{ s.SO2 if s.SO2 is not none else '-' }}</td><td>{{ s.CO if s.CO is not none else '-' }}</td>
+          <td>{{ s.O3 if s.O3 is not none else '-' }}</td><td>{{ s.temp_c if s.temp_c is not none else '-' }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const cities = {{ map_cities|tojson }};
+  if (window.L) {
+    const map = L.map('map').setView([21.5, 80.5], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    cities.forEach(c => {
+      if (c.lat === null || c.lat === undefined) return;
+      L.marker([c.lat, c.lon]).addTo(map)
+        .bindPopup('<b>' + c.city + '</b><br>CAMS PM2.5: ' + (c.pm2_5_cams ?? '-') +
+                   ' µg/m³<br>Temp: ' + (c.temp_c ?? '-') + ' °C<br>Humidity: ' + (c.humidity_pct ?? '-') + ' %');
+    });
+  }
+</script>
+</body>
+</html>

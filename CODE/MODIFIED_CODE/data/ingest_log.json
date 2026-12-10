@@ -1,0 +1,113 @@
+{
+  "ingested_at": "2026-12-10T11:35:29.841122+00:00",
+  "source": "CPCB 15-min snapshot via Vonter/india-cpcb-aqi (latest-air-quality.parquet)",
+  "snapshot_period_ist": [
+    "2025-12-25 05:15:00+05:30",
+    "2026-01-01 05:15:00+05:30"
+  ],
+  "output": "hourly_snapshot_extended.csv.gz",
+  "per_city": {
+    "Delhi": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Mumbai": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Bengaluru": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Hyderabad": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Chennai": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Kolkata": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Pune": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Ahmedabad": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Lucknow": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    },
+    "Patna": {
+      "rows": 169,
+      "range": [
+        "2025-12-25 05:00:00",
+        "2026-01-01 05:00:00"
+      ],
+      "aqi_missing_pct": 0.0
+    }
+  },
+  "cams_validation": {
+    "Delhi": {
+      "city": "Delhi",
+      "n_hours": 169,
+      "correlation": 0.2535279356388069,
+      "rmse": 118.77313539815177,
+      "mae": 101.6775147928994,
+      "bias_cams_minus_cpcb": -71.99704142011835,
+      "mean_cpcb_aqi": 380.65384615384613,
+      "mean_cams_aqi": 308.6568047337278
+    },
+    "Mumbai": {
+      "city": "Mumbai",
+      "n_hours": 169,
+      "correlation": 0.23874076276726514,
+      "rmse": 107.06274082692251,
+      "mae": 81.16863905325444,
+      "bias_cams_minus_cpcb": 55.032544378698226,
+      "mean_cpcb_aqi": 125.88461538461539,
+      "mean_cams_aqi": 180.9171597633136
+    }
+  }
+}

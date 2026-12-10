@@ -1,0 +1,182 @@
+<!DOCTYPE HTML>
+<!--
+	Greatness by FreeHTML5.co
+	Twitter: http://twitter.com/fh5co
+	URL: http://FreeHTML5.co
+-->
+<html>
+	<head>
+	<meta charset="utf-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<title>Air Pollution</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="Free HTML5 Website Template by FreeHTML5.co" />
+	<meta name="keywords" content="free website templates, free html5, free template, free bootstrap, free website template, html5, css3, mobile first, responsive" />
+	<meta name="author" content="FreeHTML5.co" />
+
+  	<!-- Facebook and Twitter integration -->
+	<meta property="og:title" content=""/>
+	<meta property="og:image" content=""/>
+	<meta property="og:url" content=""/>
+	<meta property="og:site_name" content=""/>
+	<meta property="og:description" content=""/>
+	<meta name="twitter:title" content="" />
+	<meta name="twitter:image" content="" />
+	<meta name="twitter:url" content="" />
+	<meta name="twitter:card" content="" />
+
+	<link href='https://fonts.googleapis.com/css?family=Raleway:400,300,600,400italic,700' rel='stylesheet' type='text/css'>
+
+	<!-- Animate.css -->
+	<link rel="stylesheet" href="static/css/animate.css">
+	<!-- Icomoon Icon Fonts-->
+	<link rel="stylesheet" href="static/css/icomoon.css">
+	<!-- Bootstrap  -->
+	<link rel="stylesheet" href="static/css/bootstrap.css">
+
+	<!-- Magnific Popup -->
+	<link rel="stylesheet" href="static/css/magnific-popup.css">
+
+	<!-- Owl Carousel  -->
+	<link rel="stylesheet" href="static/css/owl.carousel.min.css">
+	<link rel="stylesheet" href="static/css/owl.theme.default.min.css">
+
+	<!-- Theme style  -->
+	<link rel="stylesheet" href="static/css/style.css">
+
+	<!-- Modernizr JS -->
+	<script src="static/js/modernizr-2.6.2.min.js"></script>
+	<!-- FOR IE9 below -->
+	<!--[if lt IE 9]>
+	<script src="static/js/respond.min.js"></script>
+	<![endif]-->
+
+	</head>
+	<body >
+
+	<div class="gtco-loader"></div>
+
+	<div id="page">
+	<nav class="gtco-nav" role="navigation">
+		<div class="gtco-container">
+			<div class="row">
+				<div class="col-xs-2">
+					<div id="gtco-logo" style="font-size:18.5px"><a href="/">Air Pollution</a></div>
+				</div>
+				<div class="col-xs-10 text-right menu-1">
+					<ul>
+						<li class="active"><a href="/">Home</a></li>
+						<li><a href="/load">Upload Dataset</a></li>
+
+						<li><a href="/model">Model</a></li>
+					</ul>
+				</div>
+			</div>
+
+		</div>
+	</nav>
+
+	<header id="gtco-header" class="gtco-cover" role="banner" style="background-image:url(static/images/airpollution.jpeg);">
+		<div class="overlay"></div>
+		<div class="gtco-container">
+			<div class="row">
+				<div class="col-md-12 col-md-offset-0 text-center">
+					<div class="display-t">
+						<div class="display-tc animate-box" data-animate-effect="fadeIn">
+							<center><h3 style="color:cyan;"><b>{{msg}}</b></h3>
+							{% if category %}<h4 style="color:white;">{{ advisory }}</h4>{% endif %}</center>
+							<h1>DETECTING AIR POLLUTION</h1>
+							<h2>With the help of Machine Learning</h2>
+							<p>
+
+                                <form action="{{url_for('prediction')}}" method="post">
+<!--								<a href="/upload" class="btn btn-primary btn-lg">Get Started</a>-->
+
+                            <select name="city" style="width:187px; height:33.39px;">
+                                <option value="Delhi">Delhi</option>
+                                <option value="Ahmedabad">Ahmedabad</option>
+                                <option value="Aizawl">Aizawl</option>
+                                <option value="Amaravati">Amaravati</option>
+                                <option value="Amritsar">Amritsar</option>
+                                <option value="Bengaluru">Bengaluru</option>
+                                <option value="Bhopal">Bhopal</option>
+                                <option value="Brajrajnagar">Brajrajnagar</option>
+                                <option value="Chandigarh">Chandigarh</option>
+                                <option value="Chennai">Chennai</option>
+                                <option value="Coimbatore">Coimbatore</option>
+                                <option value="Ernakulam">Ernakulam</option>
+                                <option value="Gurugram">Gurugram</option>
+                                <option value="Guwahati">Guwahati</option>
+                                <option value="Hyderabad">Hyderabad</option>
+                                <option value="Jaipur">Jaipur</option>
+                                <option value="Jorapokhar">Jorapokhar</option>
+                                <option value="Kochi">Kochi</option>
+                                <option value="Kolkata">Kolkata</option>
+                                <option value="Lucknow">Lucknow</option>
+                                <option value="Mumbai">Mumbai</option>
+                                <option value="Patna">Patna</option>
+                                <option value="Shillong">Shillong</option>
+                                <option value="Talcher">Talcher</option>
+                                <option value="Thiruvananthapuram">Thiruvananthapuram</option>
+                                <option value="Visakhapatnam">Visakhapatnam</option>
+                            </select>
+                            <input type="date" name="date" value="2019-01-01">
+                            <input type="text" name="PM10" placeholder="Enter PM10 Value"><br><br>
+                            <!-- PM2.5 is intentionally NOT a model input: the NAQI label is
+                                 computed from it, so feeding it in would be target leakage.
+                                 The model estimates the AQI category from PM10 + gases. -->
+                            <input type="text" name="NO" placeholder="Enter NO Value">
+                            <input type="text" name="NO2" placeholder="Enter NO2 Value">
+                            <input type="text" name="NOx" placeholder="Enter NOx Value"><br><br>
+                               <input type="text" name="NH3" placeholder="Enter NH3 Value">
+                            <input type="text" name="CO" placeholder="Enter CO Value"><br><br>
+                            <input type="text" name="SO2" placeholder="Enter SO2 Value">
+                            <input type="text" name="O3" placeholder="Enter O3 Value">
+                            <input type="text" name="Benzene" placeholder="Enter Benzene Value"><br><br>
+                            <input type="text" name="Toluene" placeholder="Enter Toluene Value">
+                            <input type="text" name="Xylene" placeholder="Enter Xylene Value"><br><br>
+                            <input type="submit" value="Submit">
+                                </form>
+<!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</header>
+
+
+
+
+
+
+
+
+
+
+
+	<div class="gototop js-top">
+		<a href="#" class="js-gotop"><i class="icon-arrow-up"></i></a>
+	</div>
+
+	<!-- jQuery -->
+	<script src="static/js/jquery.min.js"></script>
+	<!-- jQuery Easing -->
+	<script src="static/js/jquery.easing.1.3.js"></script>
+	<!-- Bootstrap -->
+	<script src="static/js/bootstrap.min.js"></script>
+	<!-- Waypoints -->
+	<script src="static/js/jquery.waypoints.min.js"></script>
+	<!-- Carousel -->
+	<script src="static/js/owl.carousel.min.js"></script>
+	<!-- countTo -->
+	<script src="static/js/jquery.countTo.js"></script>
+	<!-- Magnific Popup -->
+	<script src="static/js/jquery.magnific-popup.min.js"></script>
+	<script src="static/js/magnific-popup-options.js"></script>
+	<!-- Main -->
+	<script src="static/js/main.js"></script>
+
+	</body>
+</html>
+
