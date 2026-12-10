@@ -275,7 +275,7 @@ def forecast():
     # quantiles widened to include the blended point (endpoint-blending quantiles
     # with persistence destroys coverage: 0.51 vs raw 0.76-0.80 -- see README_LEVEL312).
     interval, interval_note = None, None
-    if mode == "dataset" and horizon in (24, 72):
+    if mode == "dataset" and horizon in (1, 24, 72, 168):
         try:
             from forecasting.blend import blend_interval
             q_models = {}

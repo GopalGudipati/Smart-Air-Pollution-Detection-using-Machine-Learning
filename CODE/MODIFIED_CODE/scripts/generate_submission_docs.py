@@ -151,7 +151,7 @@ def build_documents(tmp: Path):
     )
     p(
         abstract,
-        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Level 3.5-3.12 add measured/live forecast origins, extended retrains, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), and calibrated 80% prediction intervals (76-80% coverage on future segments). All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
+        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Level 3.5-3.12 add measured/live forecast origins, extended retrains, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), and calibrated 80% prediction intervals (coverage 69-82% across horizons on future segments). All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
     )
     p(
         abstract,
@@ -164,7 +164,7 @@ def build_documents(tmp: Path):
     doc = Document()
     t = doc.add_heading("A SMART AIR POLLUTION DETECTOR USING MACHINE LEARNING", level=0)
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.12 (2026)")
+    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.18 (2026)")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p(
         doc,
@@ -244,8 +244,8 @@ def build_documents(tmp: Path):
                 "Open-Meteo APIs (labelled model) + CPCB 15-min snapshot (measured), 30-min cache",
             ],
             [
-                "3.5-3.12",
-                "Measured/live origins, extended retrains, OpenAQ live stations, 50% persistence blending, 80% intervals, Docker+CI",
+                "3.5-3.18",
+                "Measured/live origins, extended retrains, OpenAQ live stations, 50% persistence blending, 80% intervals (all horizons), Docker+CI",
                 "Snapshot/OpenAQ segments as future holdouts; α=0.5 blend; q10/q90 CatBoost; Gunicorn; GitHub Actions",
             ],
         ],
@@ -429,7 +429,7 @@ def build_documents(tmp: Path):
     add_table(doc, ["Segment", "n", "Raw 80% coverage", "Mean width", "Endpoint-blended coverage"], rowsq)
     p(
         doc,
-        "Raw CatBoost quantiles stay calibrated (76-80%) on future segments; blending endpoints with persistence destroys coverage (~0.51), so the app shows raw quantiles widened to include the blended point (dataset +24h only).",
+        "Raw CatBoost quantiles stay calibrated at +1h/+24h (76-82% coverage) and degrade honestly at longer horizons (+72h 69-77%, +168h 71-73%; snapshot n=10 caveat) on future segments; blending endpoints with persistence destroys coverage (~0.51), so the app shows raw quantiles widened to include the blended point. Extended-regime quantiles (trained incl. recent segments) are deployed in dataset mode for all horizons, with shipped-regime coverage quoted as the honest reference.",
     )
     h(doc, "6.6 Live dashboard and OpenAQ stations", 2)
     p(
@@ -440,13 +440,13 @@ def build_documents(tmp: Path):
     h(doc, "7. Python environment and installation", 1)
     p(
         doc,
-        "Python 3.12. Local: py -3.12 -m venv .venv; pip install -r requirements.txt; python app.py. Docker: docker build -t smart-air-pollution:level312 . && docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level312 (Gunicorn). Training: python train.py --all (Level 1); python -m forecasting.train_forecast --horizon 24 (Level 2); forecasting/ingest_openaq.py + retrain_extended.py + blend_evaluation.py + quantile_evaluation.py (Levels 3.6-3.12). Documentation regeneration: scripts/generate_submission_docs.py (docs-only deps in scripts/requirements-docs.txt).",
+        "Python 3.12. Local: py -3.12 -m venv .venv; pip install -r requirements.txt; python app.py. Docker: docker build -t smart-air-pollution:level318 . && docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level318 (Gunicorn). Training: python train.py --all (Level 1); python -m forecasting.train_forecast --horizon 24 (Level 2); forecasting/ingest_openaq.py + retrain_extended.py + blend_evaluation.py + quantile_evaluation.py (Levels 3.6-3.12). Documentation regeneration: scripts/generate_submission_docs.py (docs-only deps in scripts/requirements-docs.txt).",
     )
 
     h(doc, "8. System study and testing", 1)
     p(
         doc,
-        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, and chart rendering. GitHub Actions runs the same suite on every push (verified green for the Level 3.8-3.12 commits at time of writing; see README_LEVEL310 for the API check). Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
+        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, and chart rendering. GitHub Actions runs lint + tests on every push (verified green through Level 3.17 at time of writing; see README_LEVEL310 for the API check). Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
     )
     h(doc, "8.1 Feasibility", 2)
     p(
@@ -562,7 +562,7 @@ def build_documents(tmp: Path):
     para2 = tf.add_paragraph()
     para2.alignment = PP_ALIGN.CENTER
     run2 = para2.add_run()
-    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.12 (Updated)"
+    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.18 (Updated)"
     run2.font.size = PPt(22)
     run2.font.color.rgb = ORANGE
     tx2 = slide.shapes.add_textbox(Inches(0.8), Inches(5.4), Inches(11.7), Inches(1.2))
@@ -650,7 +650,7 @@ def build_documents(tmp: Path):
         [
             "Alpha tuned on 2022-23 (=0.9) fails to transfer; equal blend (alpha=0.5) is worst-case robust and beats both components on OpenAQ +24h/+72h.",
             "Quantile intervals: raw q10-q90 coverage 0.76-0.80 on future segments (nominal 0.80); endpoint-blending destroys it (~0.51) - app shows raw quantiles widened to the blended point.",
-            "Delhi dataset +24h: point 365.7, 80% interval [365.7, 467.2].",
+            "Delhi dataset: +24h point 365.7 interval [328.4, 439.1]; +72h point 400.0 interval [391.7, 474.1] (extended quantiles; shipped-regime coverage 69-82% by horizon).",
         ],
     )
     add_slide(

@@ -24,6 +24,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.15 — Lint + visual QA** | Ruff enforced in CI (65 findings fixed); browser visual QA of all pages with contrast/nav/map-fit fixes. | `pyproject.toml`, `.github/workflows/tests.yml` (lint job) |
 | **3.16 — Disk cache + Lighthouse 100s** | Persistent OpenAQ disk cache (30-min TTL, survives restarts); Lighthouse Accessibility/Best-Practices/SEO all 1.00 on `/forecast`. | `forecasting/openaq.py`, `README_LEVEL316.md` |
 | **3.17 — Accumulation completed** | Weekly OpenAQ archives accumulate into retrains; extended quantiles (+24h/+72h) deployed with honest coverage notes; Level-1 extended candidate evaluated (not yet deployed). | `forecasting/ingest_openaq.py`, `notebooks/13_*.ipynb` |
+| **3.18 — Intervals for all horizons + docs regenerated** | Quantile intervals at +1h/+168h too (coverage 69–82% by horizon/segment); submission docs regenerated from final artifacts. Tagged **v1.1.0**. | `forecasting/quantile_evaluation.py`, `scripts/generate_submission_docs.py` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`

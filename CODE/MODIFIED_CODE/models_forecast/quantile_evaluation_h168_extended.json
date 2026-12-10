@@ -1,0 +1,81 @@
+{
+  "horizon_hours": 168,
+  "train_cutoff": "2022-08-07 18:24:00",
+  "extended": true,
+  "note": "IN-SAMPLE segments (snapshot/OpenAQ were in training) -- coverage is a fit diagnostic, not a skill estimate. Shipped-regime quantiles (default mode) provide the honest future-holdout coverage reference.",
+  "train_rows": 545415,
+  "segments": {
+    "level2_test_2022_2023": {
+      "n": 118719,
+      "raw_quantile_interval": {
+        "coverage": 0.801135454308072,
+        "mean_width": 93.27781077280628,
+        "pinball_q10": 5.404759702311817,
+        "pinball_q90": 7.225947145986288,
+        "n": 118719
+      },
+      "endpoint_blended_interval": {
+        "coverage": 0.42836445724778677,
+        "mean_width": 46.63890538640314,
+        "pinball_q10": 9.588877718623719,
+        "pinball_q90": 10.570512500389334,
+        "n": 118719
+      },
+      "widened_around_blended_point": {
+        "coverage": 0.8012533798296818,
+        "mean_width": 93.44827590170684,
+        "pinball_q10": 5.406095922967977,
+        "pinball_q90": 7.240367630357192,
+        "n": 118719
+      }
+    },
+    "snapshot_week": {
+      "n": 10,
+      "raw_quantile_interval": {
+        "coverage": 0.6,
+        "mean_width": 98.26005096774047,
+        "pinball_q10": 7.511393312176009,
+        "pinball_q90": 9.131096786124283,
+        "n": 10
+      },
+      "endpoint_blended_interval": {
+        "coverage": 0.2,
+        "mean_width": 49.13002548387023,
+        "pinball_q10": 12.069032076169012,
+        "pinball_q90": 15.381598677410377,
+        "n": 10
+      },
+      "widened_around_blended_point": {
+        "coverage": 0.6,
+        "mean_width": 103.11484158046369,
+        "pinball_q10": 7.511393312176009,
+        "pinball_q90": 9.616575847396607,
+        "n": 10
+      }
+    },
+    "openaq_segment": {
+      "n": 1415,
+      "raw_quantile_interval": {
+        "coverage": 0.8332155477031802,
+        "mean_width": 117.3042115095703,
+        "pinball_q10": 5.653426253227256,
+        "pinball_q90": 8.903151372253296,
+        "n": 1415
+      },
+      "endpoint_blended_interval": {
+        "coverage": 0.5166077738515901,
+        "mean_width": 58.65210575478515,
+        "pinball_q10": 11.25712899336924,
+        "pinball_q90": 10.586679457067028,
+        "n": 1415
+      },
+      "widened_around_blended_point": {
+        "coverage": 0.8332155477031802,
+        "mean_width": 117.39450451768087,
+        "pinball_q10": 5.654677036105288,
+        "pinball_q90": 8.909783124968815,
+        "n": 1415
+      }
+    }
+  }
+}
