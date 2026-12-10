@@ -10,4 +10,5 @@ catboost_info/
 ~$*
 *.log
 .env
+**/data/cache/
 Thumbs.db

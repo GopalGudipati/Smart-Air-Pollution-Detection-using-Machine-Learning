@@ -3,8 +3,10 @@
 Run from MODIFIED_CODE/:  python -m unittest tests.test_openaq -v
 Payloads follow the documented OpenAQ v3 schemas (see forecasting/openaq.py).
 """
+import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -81,6 +83,32 @@ class TestFreshness(unittest.TestCase):
         self.assertFalse(openaq.location_is_fresh("2018-02-21T16:45:00Z", cutoff))
         self.assertTrue(openaq.location_is_fresh("2026-12-10T10:30:00Z", cutoff))
         self.assertTrue(openaq.location_is_fresh(None, cutoff))  # unknown -> keep
+
+
+class TestDiskCache(unittest.TestCase):
+    def test_latest_table_served_from_fresh_disk_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+            rows = [{"location": "Cached Station", "locality": "Delhi", "datetime_utc": "2026-12-10T10:00:00Z",
+                     "parameters": {"PM2.5": 42.0}, "aqi": 79, "category": "Satisfactory", "dominant": "PM2.5"}]
+            (cache_dir / "openaq_latest_Delhi.json").write_text(
+                json.dumps({"fetched_at": "2026-12-10", "rows": rows}), encoding="utf-8")
+            with mock.patch.object(openaq, "CACHE_DIR", cache_dir), \
+                 mock.patch.object(openaq, "_get", side_effect=AssertionError("network must not be called")):
+                got = openaq.fetch_city_latest_table("Delhi")
+            self.assertEqual(got, rows)
+
+    def test_expired_disk_cache_refetches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+            p = cache_dir / "openaq_latest_Delhi.json"
+            p.write_text(json.dumps({"rows": []}), encoding="utf-8")
+            old = time.time() - 7200
+            os.utime(p, (old, old))
+            with mock.patch.object(openaq, "CACHE_DIR", cache_dir), \
+                 mock.patch.object(openaq, "_get", side_effect=AssertionError("refetch attempted")):
+                with self.assertRaises(AssertionError):
+                    openaq.fetch_city_latest_table("Delhi")
 
 
 class TestNotConfigured(unittest.TestCase):

@@ -396,7 +396,7 @@ def live():
         try:
             openaq_table = live_mod._cached(
                 f"openaq_latest:{city}",
-                lambda: openaq_mod.fetch_city_latest_table(city), force=force)
+                lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force)
         except Exception as exc:
             openaq_error = str(exc)
     return render_template(

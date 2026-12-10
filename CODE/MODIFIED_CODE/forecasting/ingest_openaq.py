@@ -39,7 +39,7 @@ def main():
     frames, per_city = [], {}
     for city in args.cities:
         try:
-            frame = build_openaq_frame(city, days=args.days)
+            frame = build_openaq_frame(city, days=args.days, use_cache=False)
         except Exception as exc:
             per_city[city] = {"error": str(exc)}
             print(f"{city}: FAILED ({exc})")

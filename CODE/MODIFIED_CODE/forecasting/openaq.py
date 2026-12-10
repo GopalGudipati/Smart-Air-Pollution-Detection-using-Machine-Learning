@@ -24,6 +24,7 @@ to ~54/min with 429/5xx retry-backoff in _get(); locations cached 30 min;
 latest-table up to 12 fresh locations (24h freshness filter); hourly frame
 uses the nearest 15 fresh locations × AQI-relevant sensors only.
 """
+import json
 import os
 import threading
 import time
@@ -40,6 +41,15 @@ from forecasting.cities import CITY_COORDS
 
 BASE = Path(__file__).resolve().parent.parent
 API_BASE = "https://api.openaq.org/v3"
+CACHE_DIR = BASE / "data" / "cache"
+DISK_CACHE_TTL_SECONDS = 1800  # matches the app's in-process caches; survives restarts
+
+
+def _disk_fresh(path, ttl=DISK_CACHE_TTL_SECONDS):
+    try:
+        return path.exists() and (time.time() - path.stat().st_mtime) < ttl
+    except OSError:
+        return False
 PARAM_MAP = {"pm25": "PM2.5", "pm10": "PM10", "no": "NO", "no2": "NO2", "nox": "NOx",
              "nh3": "NH3", "so2": "SO2", "o3": "O3", "co": "CO"}
 MOLAR_MASS = {"no": 30.0, "no2": 46.0, "nox": 46.0, "so2": 64.0, "o3": 48.0, "co": 28.0, "nh3": 17.0}
@@ -270,7 +280,7 @@ def _fetch_city_locations_uncached(city, pages=3, radius_m=25000):
     return locations.reset_index(drop=True)
 
 
-def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
+def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False):
     """Latest measured values per *fresh* location near a city.
 
     Only locations whose readings are within `fresh_hours` of now are returned
@@ -278,6 +288,14 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
     timestamps), duplicates by station name are collapsed keeping the freshest,
     so retired stations with years-old "latest" values never appear as live.
     """
+    cache_path = CACHE_DIR / f"openaq_latest_{city}.json"
+    if not force and _disk_fresh(cache_path):
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(cached.get("rows"), list):
+                return cached["rows"]
+        except Exception:
+            pass  # corrupt cache -> refetch below
     from datetime import timedelta as _td
     cutoff = datetime.now(timezone.utc) - _td(hours=fresh_hours)
     locations = fetch_city_locations(city)
@@ -318,16 +336,31 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24):
         prev = best_by_name.get(row["location"])
         if prev is None or (row["datetime_utc"] or "") > (prev["datetime_utc"] or ""):
             best_by_name[row["location"]] = row
-    return list(best_by_name.values())[:max_locations]
+    rows = list(best_by_name.values())[:max_locations]
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(),
+                                          "rows": rows}, default=str), encoding="utf-8")
+    except Exception:
+        pass  # cache write failure must never break the live response
+    return rows
 
 
-def build_openaq_frame(city, days=14, max_locations=15):
+def build_openaq_frame(city, days=14, max_locations=15, use_cache=True):
     """Last `days` of OpenAQ hourly measurements -> Level-2 frame schema (measured).
 
     Weather columns are filled from the Open-Meteo weather-forecast history
     (same source as live mode); AQI is computed from OpenAQ-measured pollutant
-    medians across the city's locations each hour.
+    medians across the city's locations each hour. Results are disk-cached for
+    DISK_CACHE_TTL_SECONDS (survives restarts); pass use_cache=False to refetch
+    (the ingestion job does this so accumulated segments are always fresh).
     """
+    cache_path = CACHE_DIR / f"openaq_frame_{city}_{days}d.csv.gz"
+    if use_cache and _disk_fresh(cache_path):
+        try:
+            return pd.read_csv(cache_path, parse_dates=["Timestamp"])
+        except Exception:
+            pass  # corrupt cache -> rebuild below
     locations = fetch_city_locations(city, pages=2)
     if locations.empty:
         raise RuntimeError(f"OpenAQ returned no locations within 25 km of {city}.")
@@ -414,7 +447,14 @@ def build_openaq_frame(city, days=14, max_locations=15):
     frame = frame.merge(weather, on="Timestamp", how="left")
     from forecasting.live_forecast import _complete_hourly_grid
     cols = ["City", "Timestamp", "AQI", "stations_reporting"] + [c for c in keep if c != "Timestamp" and c in frame.columns]
-    return _complete_hourly_grid(frame[cols].sort_values("Timestamp"))
+    result = _complete_hourly_grid(frame[cols].sort_values("Timestamp"))
+    if use_cache:
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            result.to_csv(cache_path, index=False, compression="gzip")
+        except Exception:
+            pass  # cache write failure must never break the response
+    return result
 
 
 def main():
