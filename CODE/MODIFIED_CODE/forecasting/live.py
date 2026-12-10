@@ -198,21 +198,25 @@ def snapshot_city_view(df, city):
 
 
 # ---------------------------------------------------------------- SVG chart
-def svg_line_chart(times, values, title="", unit="", width=760, height=240):
+def svg_line_chart(times, values, title="", unit="", width=760, height=240, forecast_point=None):
     """Dependency-free SVG line chart (dark-dashboard friendly).
 
     Missing values break the line instead of being dropped, so the x-axis
-    stays honestly spaced in time.
+    stays honestly spaced in time. `forecast_point=(steps_ahead, value, label)`
+    extends the axis by steps_ahead hours and draws a dashed connector to a
+    diamond marker at the forecast value (Level 3.10, /forecast page).
     """
     series = [(str(t), (None if v is None or pd.isna(v) else float(v))) for t, v in zip(times, values)]
     vals = [v for _, v in series if v is not None]
     if len(vals) < 2:
         return "<p>Not enough hourly data to draw a chart.</p>"
+    if forecast_point is not None:
+        vals = vals + [float(forecast_point[1])]
     lo, hi = min(vals), max(vals)
     pad = (hi - lo) * 0.1 or 1.0
     lo, hi = max(0.0, lo - pad), hi + pad
     left, right, top, bottom = 52, width - 16, 34, height - 30
-    n = len(series)
+    n = len(series) + (int(forecast_point[0]) if forecast_point else 0)
 
     def xy(i, v):
         return left + i * (right - left) / max(n - 1, 1), top + (hi - v) * (bottom - top) / (hi - lo)
@@ -226,6 +230,16 @@ def svg_line_chart(times, values, title="", unit="", width=760, height=240):
         path_parts.append(f"{'L' if prev_valid else 'M'}{x:.1f},{y:.1f}")
         prev_valid = True
     path = " ".join(path_parts)
+    forecast_svg = ""
+    if forecast_point is not None:
+        steps, fval, flabel = int(forecast_point[0]), float(forecast_point[1]), str(forecast_point[2])
+        fx, fy = xy(len(series) - 1 + steps, fval)
+        lx, ly = xy(len(series) - 1, series[-1][1] if series[-1][1] is not None else fval)
+        r = 6
+        forecast_svg = (
+            f'<line x1="{lx:.1f}" y1="{ly:.1f}" x2="{fx:.1f}" y2="{fy:.1f}" stroke="#7fd4ff" stroke-width="2" stroke-dasharray="5,4"/>'
+            f'<polygon points="{fx:.1f},{fy - r:.1f} {fx + r:.1f},{fy:.1f} {fx:.1f},{fy + r:.1f} {fx - r:.1f},{fy:.1f}" fill="#7fd4ff"/>'
+            f'<text x="{fx:.1f}" y="{fy - r - 6:.1f}" fill="#7fd4ff" font-size="11" text-anchor="end">{escape(flabel)}</text>')
     grid = ""
     for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
         gy_val = lo + frac * (hi - lo)
@@ -235,15 +249,16 @@ def svg_line_chart(times, values, title="", unit="", width=760, height=240):
     finite = [(i, v) for i, (_t, v) in enumerate(series) if v is not None]
     max_i, max_v = max(finite, key=lambda p: p[1])
     mx, my = xy(max_i, max_v)
+    obs_n = len(series)
     x_labels = "".join(
         f'<text x="{xy(i, series[i][1] or lo)[0]:.1f}" y="{height - 8}" fill="#bcd3e6" font-size="11" text-anchor="middle">'
         f'{escape(series[i][0])}</text>'
-        for i in {0, n // 2, n - 1})
+        for i in {0, obs_n // 2, obs_n - 1})
     return (
         f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{escape(title)}">'
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="rgba(255,255,255,0.05)" rx="8"/>'
         f'<text x="{left}" y="20" fill="#eaf2f8" font-size="14" font-weight="bold">{escape(title)} ({escape(unit)})</text>'
-        f'{grid}<path d="{path}" fill="none" stroke="#ffb347" stroke-width="2"/>'
+        f'{grid}<path d="{path}" fill="none" stroke="#ffb347" stroke-width="2"/>{forecast_svg}'
         f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="4" fill="#ff5c5c"/>'
         f'<text x="{mx:.1f}" y="{my - 8:.1f}" fill="#ffb3b3" font-size="11" text-anchor="middle">peak {max_v:.0f}</text>'
         f'{x_labels}</svg>'

@@ -9,6 +9,7 @@ import pandas as pd
 
 from aqi import compute_aqi, sub_index
 from forecasting.features import add_forecast_features, time_split_forecast
+from forecasting.live import svg_line_chart
 from forecasting.live_forecast import snapshot_city_hourly_aqi
 
 
@@ -69,6 +70,20 @@ class TestSnapshotHourly(unittest.TestCase):
         self.assertEqual(len(hourly), 1)
         self.assertAlmostEqual(float(hourly.iloc[0]["AQI"]), 75.0)
         self.assertEqual(int(hourly.iloc[0]["stations_reporting"]), 2)
+
+
+class TestSvgChart(unittest.TestCase):
+    def test_forecast_marker_drawn(self):
+        svg = svg_line_chart(["01-01 00:00", "01-01 01:00", "01-01 02:00"], [100.0, 120.0, 110.0],
+                             title="Test", unit="AQI", forecast_point=(24, 200.0, "+24h 200"))
+        self.assertIn("<polygon", svg)          # diamond forecast marker
+        self.assertIn("+24h 200", svg)           # label
+        self.assertIn("stroke-dasharray", svg)   # dashed connector
+
+    def test_missing_values_break_line(self):
+        svg = svg_line_chart(["t0", "t1", "t2"], [10.0, None, 30.0], title="Test")
+        # Two separate M segments (one per contiguous run) instead of a line across the gap
+        self.assertEqual(svg.count("M"), 2)
 
 
 if __name__ == "__main__":

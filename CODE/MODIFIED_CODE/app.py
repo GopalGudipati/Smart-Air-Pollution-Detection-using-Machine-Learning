@@ -272,9 +272,17 @@ def forecast():
     recent = (city_rows.dropna(subset=["AQI"]).tail(24)
               .assign(time_str=lambda d: d["Timestamp"].dt.strftime("%Y-%m-%d %H:%M"))[["time_str", "AQI"]]
               .values.tolist())
+    from forecasting.live import svg_line_chart
+    recent168 = city_rows.dropna(subset=["AQI"]).tail(168)
+    chart_svg = svg_line_chart(
+        recent168["Timestamp"].dt.strftime("%m-%d %H:%M").tolist(),
+        recent168["AQI"].tolist(),
+        title=f"{city} AQI — last 7 days observed + forecast",
+        unit="AQI",
+        forecast_point=(horizon, predicted, f"+{horizon}h {predicted:.0f}"))
     return render_template(
         "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
-        selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note,
+        selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
         origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
         current_aqi=float(last["AQI_current"].iloc[0]), predicted_aqi=round(predicted, 1),
         predicted_category=category, advisory=HEALTH_ADVISORY[category], recent_rows=recent)

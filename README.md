@@ -16,6 +16,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.7 — All-horizon extended + Docker** | Extended retrains for all horizons with snapshot + OpenAQ-segment holdouts, OpenAQ accumulation ingestion (rate-limit-paced), 15 unit tests, verified Docker image. | `forecasting/ingest_openaq.py`, `Dockerfile`, `tests/` |
 | **3.8 — Full accumulation + production** | 10-city OpenAQ segment ingested and retrained on; pooled holdouts (persistence wins ≥+24h); Gunicorn production Docker (verified); GitHub Actions CI. | `README_LEVEL38.md`, `.github/workflows/`, `notebooks/07_*.ipynb` |
 | **3.9 — Blended forecasts** | α·ML + (1−α)·persistence evaluated across three segments/horizons: past-tuned α=0.9 fails to transfer, equal blend α=0.5 is robust — now wired into `/forecast`. | `forecasting/blend_evaluation.py`, `forecasting/blend.py`, `notebooks/08_*.ipynb` |
+| **3.10 — Chart + automation + CI verified** | `/forecast` chart with prediction marker; weekly update script (ingest→retrain→blend re-eval→test→push); GitHub Actions runs verified green. | `scripts/weekly_update.ps1`, `notebooks/09_*.ipynb` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -55,6 +56,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation
     templates/  static/  models/  models_forecast/  data/
 ```

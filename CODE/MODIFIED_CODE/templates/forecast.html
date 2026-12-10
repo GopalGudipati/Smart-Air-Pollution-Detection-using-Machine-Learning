@@ -59,6 +59,7 @@
     <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
        Target time: <strong>{{ target_time }}</strong></p>
     <p>{{ advisory }}</p>
+    {% if chart_svg %}{{ chart_svg|safe }}{% endif %}
     <p class="note">{{ mode_note }}</p>
   </div>
 
