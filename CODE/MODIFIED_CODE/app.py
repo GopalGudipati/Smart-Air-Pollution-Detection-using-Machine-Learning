@@ -223,6 +223,14 @@ def forecast():
     if model_path not in _FORECAST_CACHE:
         _FORECAST_CACHE[model_path] = joblib.load(model_path)
     pipeline = _FORECAST_CACHE[model_path]
+    # Level 3.9: equal blend with persistence (alpha=0.5). Alpha tuned on the
+    # 2022-23 test segment (0.9) did not transfer to future segments, whereas
+    # 0.5 is near-best on every evaluated segment -- see README_LEVEL39.md.
+    from forecasting.blend import BlendedForecaster
+    pipeline = BlendedForecaster(pipeline, alpha=0.5)
+    blend_note = ("Forecast = 0.5 x ML model + 0.5 x persistence (current AQI). "
+                  "Equal blending was the robust choice across all evaluated regimes "
+                  "(README_LEVEL39); a past-tuned alpha=0.9 did not transfer.")
     try:
         if mode == "snapshot":
             cache_key = f"snapshot_frame:{city}"
@@ -266,7 +274,7 @@ def forecast():
               .values.tolist())
     return render_template(
         "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
-        selected_mode=mode, mode_note=MODE_NOTES[mode],
+        selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note,
         origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
         current_aqi=float(last["AQI_current"].iloc[0]), predicted_aqi=round(predicted, 1),
         predicted_category=category, advisory=HEALTH_ADVISORY[category], recent_rows=recent)

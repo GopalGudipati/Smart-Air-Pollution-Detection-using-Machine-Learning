@@ -48,6 +48,7 @@
     <button type="submit">Forecast</button>
   </form>
   <p class="note">{{ mode_note }}</p>
+  {% if blend_note %}<p class="note">{{ blend_note }}</p>{% endif %}
 
   {% if msg %}<p><strong>{{ msg }}</strong></p>{% endif %}
 
