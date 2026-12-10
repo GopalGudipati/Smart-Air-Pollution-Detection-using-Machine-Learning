@@ -1,0 +1,36 @@
+/* Level 3.20 UI polish for the legacy Flask template pages.
+   Loaded after style.css on index/load/view/preprocess/model/prediction.
+   Goals: readable text over the photo header, solid form controls,
+   consistent buttons/tables. No markup or route changes. */
+#gtco-header .overlay {
+    background: rgba(11, 34, 57, 0.55) !important;
+}
+#gtco-header h1,
+#gtco-header h2,
+#gtco-header h3 {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+#gtco-nav a,
+#gtco-logo a {
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+#page input,
+#page select,
+#page textarea {
+    background: rgba(255, 255, 255, 0.95) !important;
+    color: #111 !important;
+    border-radius: 6px;
+}
+#page input::placeholder,
+#page textarea::placeholder {
+    color: #444 !important;
+}
+#page .btn-primary {
+    border-radius: 6px;
+}
+/* Dataset view table: keep cells readable over any background */
+#page table td,
+#page table th {
+    background: rgba(255, 255, 255, 0.92);
+    color: #111;
+}

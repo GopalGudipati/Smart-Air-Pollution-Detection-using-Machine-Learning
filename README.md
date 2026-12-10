@@ -26,6 +26,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.17 — Accumulation completed** | Weekly OpenAQ archives accumulate into retrains; extended quantiles (+24h/+72h) deployed with honest coverage notes; Level-1 extended candidate evaluated (not yet deployed). | `forecasting/ingest_openaq.py`, `notebooks/13_*.ipynb` |
 | **3.18 — Intervals for all horizons + docs regenerated** | Quantile intervals at +1h/+168h too (coverage 69–82% by horizon/segment); submission docs regenerated from final artifacts. Tagged **v1.1.0**. | `forecasting/quantile_evaluation.py`, `scripts/generate_submission_docs.py` |
 | **3.19 — Station-level analysis** | Per-location OpenAQ series preserved (Delhi: 30 stations, median within-city hourly IQR 78 AQI) with a `/live` station-extremes card; docs regenerated again. | `forecasting/station_ingest.py`, `README_LEVEL319.md` |
+| **3.20 — UI polish** | Shared `modern-ui.css` for legacy pages (contrast, solid inputs), `lang`/aria-labels (Lighthouse `/prediction` 0.79→1.00 accessibility), consistent navs everywhere, view-header visibility fix. Tagged **v1.3.0**. | `static/css/modern-ui.css`, `README_LEVEL320.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`

@@ -4,7 +4,7 @@
 	Twitter: http://twitter.com/fh5co
 	URL: http://FreeHTML5.co
 -->
-<html>
+<html lang="en">
 	<head>
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -43,6 +43,7 @@
 
 	<!-- Theme style  -->
 	<link rel="stylesheet" href="static/css/style.css">
+	<link rel="stylesheet" href="static/css/modern-ui.css">
 
 	<!-- Modernizr JS -->
 	<script src="static/js/modernizr-2.6.2.min.js"></script>
@@ -99,7 +100,7 @@
                                 <form action="{{url_for('prediction')}}" method="post">
 <!--								<a href="/upload" class="btn btn-primary btn-lg">Get Started</a>-->
 
-                            <select name="city" style="width:187px; height:33.39px;">
+                            <select name="city" style="width:187px; height:33.39px;" aria-label="City">
                                 <option value="Delhi">Delhi</option>
                                 <option value="Ahmedabad">Ahmedabad</option>
                                 <option value="Aizawl">Aizawl</option>
@@ -127,21 +128,21 @@
                                 <option value="Thiruvananthapuram">Thiruvananthapuram</option>
                                 <option value="Visakhapatnam">Visakhapatnam</option>
                             </select>
-                            <input type="date" name="date" value="2019-01-01">
-                            <input type="text" name="PM10" placeholder="Enter PM10 Value"><br><br>
+                            <input type="date" name="date" value="2019-01-01" aria-label="Date">
+                            <input type="text" name="PM10" placeholder="Enter PM10 Value" aria-label="Enter PM10 Value"><br><br>
                             <!-- PM2.5 is intentionally NOT a model input: the NAQI label is
                                  computed from it, so feeding it in would be target leakage.
                                  The model estimates the AQI category from PM10 + gases. -->
-                            <input type="text" name="NO" placeholder="Enter NO Value">
-                            <input type="text" name="NO2" placeholder="Enter NO2 Value">
-                            <input type="text" name="NOx" placeholder="Enter NOx Value"><br><br>
-                               <input type="text" name="NH3" placeholder="Enter NH3 Value">
-                            <input type="text" name="CO" placeholder="Enter CO Value"><br><br>
-                            <input type="text" name="SO2" placeholder="Enter SO2 Value">
-                            <input type="text" name="O3" placeholder="Enter O3 Value">
-                            <input type="text" name="Benzene" placeholder="Enter Benzene Value"><br><br>
-                            <input type="text" name="Toluene" placeholder="Enter Toluene Value">
-                            <input type="text" name="Xylene" placeholder="Enter Xylene Value"><br><br>
+                            <input type="text" name="NO" placeholder="Enter NO Value" aria-label="Enter NO Value">
+                            <input type="text" name="NO2" placeholder="Enter NO2 Value" aria-label="Enter NO2 Value">
+                            <input type="text" name="NOx" placeholder="Enter NOx Value" aria-label="Enter NOx Value"><br><br>
+                               <input type="text" name="NH3" placeholder="Enter NH3 Value" aria-label="Enter NH3 Value">
+                            <input type="text" name="CO" placeholder="Enter CO Value" aria-label="Enter CO Value"><br><br>
+                            <input type="text" name="SO2" placeholder="Enter SO2 Value" aria-label="Enter SO2 Value">
+                            <input type="text" name="O3" placeholder="Enter O3 Value" aria-label="Enter O3 Value">
+                            <input type="text" name="Benzene" placeholder="Enter Benzene Value" aria-label="Enter Benzene Value"><br><br>
+                            <input type="text" name="Toluene" placeholder="Enter Toluene Value" aria-label="Enter Toluene Value">
+                            <input type="text" name="Xylene" placeholder="Enter Xylene Value" aria-label="Enter Xylene Value"><br><br>
                             <input type="submit" value="Submit">
                                 </form>
 <!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
