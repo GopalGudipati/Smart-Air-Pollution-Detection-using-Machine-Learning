@@ -156,8 +156,13 @@
   const cities = {{ map_cities|tojson }};
   if (window.L) {
     const map = L.map('map').setView([21.5, 80.5], 5);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    /* Level 3.59: Esri Canvas basemaps (no key; OSM tiles 403-blocked us and
+       CARTO free tiles now demand an API key). Note Esri URL order is {z}/{y}/{x}.
+       Dark basemap follows the UI theme (data-theme set by base.html head script). */
+    const darkTiles = document.documentElement.dataset.theme === 'dark';
+    const esriBase = darkTiles ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base';
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + esriBase + '/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors', maxZoom: 18 }).addTo(map);
     const points = [];
     cities.forEach(c => {
       if (c.lat === null || c.lat === undefined) return;

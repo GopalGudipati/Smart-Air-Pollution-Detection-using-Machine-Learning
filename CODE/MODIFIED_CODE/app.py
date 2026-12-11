@@ -49,6 +49,10 @@ What was fixed vs. the original TK123941 code:
   marker hit areas, solid focus outline.
 - Level 3.58: /robots.txt + /sitemap.xml (were 404s hit by every crawler),
   inline SVG favicon asset, theme-color metas.
+- Level 3.59: live-map tiles switched off tile.openstreetmap.org (403
+  "Access blocked" policy blocks seen in QA; CARTO free tiles now require an
+  API key) to theme-aware Esri Canvas basemaps (World_Light/Dark_Gray_Base
+  chosen from data-theme, {z}/{y}/{x} order); CSP img/connect hosts updated.
 """
 import json
 import os
@@ -93,7 +97,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.58"
+LEVEL_VERSION = "3.59"
 
 
 def _load_cached_model(path):
@@ -198,8 +202,8 @@ def _predict_category(pipeline, row):
 @webapp.after_request
 def _security_headers(response):
     """Level 3.23 hardening: clickjacking/MIME-sniffing/referrer leaks + a CSP that
-    allows exactly what the templates already load (Leaflet+OSM tiles on /live,
-    Google Fonts, inline scripts/styles from the legacy template)."""
+    allows exactly what the templates already load (Leaflet + Esri tiles on /live
+    since Level 3.59, Google Fonts, inline scripts/styles)."""
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -210,8 +214,8 @@ def _security_headers(response):
         "script-src 'self' 'unsafe-inline' https://unpkg.com; "
         "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
-        "img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org; "
-        "connect-src 'self' https://tile.openstreetmap.org; "
+        "img-src 'self' data: https://unpkg.com https://server.arcgisonline.com; "
+        "connect-src 'self' https://server.arcgisonline.com; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")

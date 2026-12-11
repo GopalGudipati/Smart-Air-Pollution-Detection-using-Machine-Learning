@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.58")
+            self.assertEqual(body["level"], "3.59")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -477,6 +477,23 @@ class TestRouteSweep(unittest.TestCase):
         base = (app_module.BASE_DIR / "templates" / "base.html").read_text(encoding="utf-8")
         self.assertNotIn('aria-label="Toggle dark mode"', base)
         self.assertIn("toggle dark mode", base)
+
+    def test_live_map_uses_esri_tiles(self):
+        # Level 3.59: OSM tile servers 403-blocked automated traffic and CARTO
+        # free tiles require an API key; Esri Canvas basemaps are key-free and
+        # theme-aware. CSP must allowlist the Esri tile host (and only it).
+        live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
+        self.assertIn("server.arcgisonline.com", live)
+        self.assertIn("World_Dark_Gray_Base", live)
+        self.assertIn("World_Light_Gray_Base", live)
+        self.assertIn("{z}/{y}/{x}", live)  # Esri order, not the usual {z}/{x}/{y}
+        self.assertNotIn("tile.openstreetmap.org", live)
+        self.assertNotIn("basemaps.cartocdn.com", live)
+        resp = CLIENT.get("/")
+        csp = resp.headers.get("Content-Security-Policy", "")
+        self.assertIn("server.arcgisonline.com", csp)
+        self.assertNotIn("tile.openstreetmap.org", csp)
+        self.assertNotIn("basemaps.cartocdn.com", csp)
 
     def test_home_top_cities_strip(self):
         # Level 3.56: homepage hero carries snapshot top/bottom city chips.
