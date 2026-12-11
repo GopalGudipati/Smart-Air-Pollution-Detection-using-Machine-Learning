@@ -73,6 +73,10 @@ What was fixed vs. the original TK123941 code:
   unchanged. OpenAQ latest-table candidates capped at max_locations
   (was 2x): each fetch pays the 1.1s pacing slot, so 24 candidates floored
   a truly cold load at ~26s (measured 27.2s once the disk cache expired).
+- Level 3.65: orphaned legacy FreeHTML5 static bundle deleted (sass
+  sources, jQuery-era js, icomoon/bootstrap fonts, demo images, legacy css:
+  2.28 MB -> the 2 files templates actually use, app.css + favicon.svg).
+  Guarded by a template-reference scan test.
 """
 import gzip
 import json
@@ -118,7 +122,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.64"
+LEVEL_VERSION = "3.65"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

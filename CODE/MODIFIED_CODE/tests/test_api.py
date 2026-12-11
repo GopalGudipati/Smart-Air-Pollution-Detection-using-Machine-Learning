@@ -44,7 +44,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.64")
+            self.assertEqual(body["level"], "3.65")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -581,6 +581,21 @@ class TestRouteSweep(unittest.TestCase):
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn("img.leaflet-marker-icon.leaflet-interactive", css)
         self.assertIn(".map-cluster", css)
+
+    def test_no_legacy_static_assets(self):
+        # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)
+        # was deleted; templates may reference only app.css + favicon.svg.
+        static = app_module.BASE_DIR / "static"
+        for gone in ("sass", "js", "fonts", "images"):
+            self.assertFalse((static / gone).exists(), gone)
+        for gone in ("style.css", "bootstrap.css", "icomoon.css", "flexslider.css"):
+            self.assertFalse((static / "css" / gone).exists(), gone)
+        self.assertTrue((static / "css" / "app.css").exists())
+        self.assertTrue((static / "favicon.svg").exists())
+        referenced = set()
+        for tpl in (app_module.BASE_DIR / "templates").glob("*.html"):
+            referenced.update(re.findall(r"filename='([^']+)'", tpl.read_text(encoding="utf-8")))
+        self.assertEqual(referenced, {"css/app.css", "favicon.svg"})
 
     def test_home_top_cities_strip(self):
         # Level 3.56: homepage hero carries snapshot top/bottom city chips.
