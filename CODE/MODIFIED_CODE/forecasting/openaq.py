@@ -123,7 +123,7 @@ def _get(path, params=None):
         _wait_for_slot()
         request = _req.Request(url, headers={"X-API-Key": key, "Accept": "application/json"})
         try:
-            with _req.urlopen(request, timeout=90) as response:
+            with _req.urlopen(request, timeout=30) as response:  # 3.82: was 90s (4 attempts worst-case bound)
                 return _json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             last_exc = exc

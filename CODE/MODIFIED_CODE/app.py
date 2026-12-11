@@ -133,6 +133,9 @@ What was fixed vs. the original TK123941 code:
   15s/attempt, live-frame histories 20s, ERA5 weather 15s) so a hung
   upstream degrades gracefully instead of stalling the single worker past
   proxy timeouts; forced-colors (High Contrast) CSS support.
+- Level 3.82: snapshot-frame weather fetch overlaps aggregation compute
+  (dates from a cheap raw slice; measured aggregation 0.6-0.9s vs weather
+  0.7s); OpenAQ client timeout 90s -> 30s.
 """
 import gzip
 import json
@@ -163,7 +166,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.81"
+LEVEL_VERSION = "3.82"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

@@ -113,14 +113,32 @@ def build_snapshot_frame(city, snapshot_df=None):
     """
     if snapshot_df is None:
         snapshot_df = live_mod.load_snapshot()
-    hourly = snapshot_city_hourly_aqi(snapshot_df, city)
-    if hourly.empty:
-        return hourly
+    # Level 3.82: start the ERA5 weather fetch before the aggregation below.
+    # Its date range comes from a cheap slice of the raw snapshot (same
+    # min/max dates as the aggregated hourly frame), so the network call
+    # overlaps the ~0.6-0.9s groupby/NAQI compute instead of following it.
+    # Error precedence is unchanged: aggregation errors surface first, and
+    # the empty-city early return never waits for the weather future.
+    weather_pool = None
+    weather_future = None
     if city in CITY_COORDS:
-        weather = fetch_weather_city(city, hourly["Timestamp"].min().date().isoformat(),
-                                     hourly["Timestamp"].max().date().isoformat())
-    else:
-        weather = snapshot_weather_hourly(snapshot_df, city)
+        stamps = snapshot_df.loc[snapshot_df["City"] == city, "Timestamp"]
+        if not stamps.empty:
+            weather_pool = ThreadPoolExecutor(max_workers=1)
+            weather_future = weather_pool.submit(
+                fetch_weather_city, city,
+                stamps.min().date().isoformat(), stamps.max().date().isoformat())
+    try:
+        hourly = snapshot_city_hourly_aqi(snapshot_df, city)
+        if hourly.empty:
+            return hourly
+        if weather_future is not None:
+            weather = weather_future.result()
+        else:
+            weather = snapshot_weather_hourly(snapshot_df, city)
+    finally:
+        if weather_pool is not None:
+            weather_pool.shutdown(wait=False)
     merged = hourly.merge(weather, on=["City", "Timestamp"], how="left")
     return _complete_hourly_grid(merged.sort_values("Timestamp"))
 

@@ -168,5 +168,35 @@ class TestBuildLiveFrameParallel(unittest.TestCase):
                 live_forecast.build_live_frame("Delhi", days=1)
 
 
+class TestSnapshotFrameOverlap(unittest.TestCase):
+    """Level 3.82: ERA5 weather fetch overlaps snapshot aggregation."""
+
+    def test_weather_fetch_runs_concurrently_with_aggregation(self):
+        stamps = pd.to_datetime(["2025-12-25 00:00", "2026-01-01 23:00"])
+        snapshot_df = pd.DataFrame({"City": ["Delhi", "Delhi"], "Timestamp": stamps})
+        hourly = pd.DataFrame({"City": ["Delhi", "Delhi"], "Timestamp": stamps, "AQI": [100.0, 110.0]})
+        calls = {}
+
+        def fake_weather(city, start_date, end_date):
+            calls["weather_thread"] = threading.get_ident()
+            calls["range"] = (start_date, end_date)
+            time.sleep(0.05)
+            return pd.DataFrame({"City": ["Delhi", "Delhi"], "Timestamp": stamps, "temp_c": [20.0, 21.0]})
+
+        def fake_aggregate(df, city):
+            calls["agg_thread"] = threading.get_ident()
+            time.sleep(0.05)
+            return hourly.copy()
+
+        with mock.patch.object(live_forecast, "snapshot_city_hourly_aqi", side_effect=fake_aggregate), \
+             mock.patch.object(live_forecast, "fetch_weather_city", side_effect=fake_weather):
+            frame = live_forecast.build_snapshot_frame("Delhi", snapshot_df=snapshot_df)
+        self.assertNotEqual(calls["weather_thread"], calls["agg_thread"])
+        self.assertEqual(calls["range"], ("2025-12-25", "2026-01-01"))
+        self.assertIn("temp_c", frame.columns)
+        self.assertGreater(len(frame), 2)  # _complete_hourly_grid spans the full week hourly
+        self.assertEqual(int(frame["AQI"].notna().sum()), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

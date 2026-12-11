@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.81")
+            self.assertEqual(body["level"], "3.82")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -647,6 +647,9 @@ class TestRouteSweep(unittest.TestCase):
         data_src = (app_module.BASE_DIR / "forecasting" / "data.py").read_text(encoding="utf-8")
         self.assertIn("timeout=15", data_src)
         self.assertNotIn("timeout=120", data_src)
+        openaq_src = (app_module.BASE_DIR / "forecasting" / "openaq.py").read_text(encoding="utf-8")
+        self.assertIn("timeout=30", openaq_src)  # Level 3.82: was 90s in _get
+        self.assertNotIn("timeout=90", openaq_src)
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn("@media (forced-colors: active)", css)
 
