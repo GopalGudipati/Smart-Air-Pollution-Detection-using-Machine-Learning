@@ -21,6 +21,7 @@ endpoints used by Vonter/india-cpcb-aqi's fetch.py now return HTTP 404
 measured source. See README_LEVEL35.md.
 """
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -177,16 +178,22 @@ def fetch_cams_hourly(city, extra_params):
 def build_live_frame(city, days=14):
     """Last `days` of CAMS-derived AQI + weather-forecast-API history to now."""
     now_hour = pd.Timestamp.now(tz="Asia/Kolkata").floor("h").tz_localize(None)
-    aq = fetch_cams_hourly(city, {"past_days": days, "forecast_days": 1})
-    aq["AQI"] = _aqi_from_pollutant_rows(
-        aq, {"PM2.5": "pm2_5_cams", "PM10": "pm10_cams", "NO2": "no2_cams",
-             "SO2": "so2_cams", "CO": "co_cams_ugm3", "O3": "o3_cams"})
     lat, lon = CITY_COORDS[city]
     weather_vars = ("temperature_2m,relative_humidity_2m,wind_speed_10m,"
                     "wind_direction_10m,surface_pressure,precipitation")
     w_params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
                 "hourly": weather_vars, "past_days": days, "forecast_days": 1}
-    w_raw = _fetch_openmeteo_hourly("https://api.open-meteo.com/v1/forecast", w_params)
+    # Level 3.74: fetch CAMS + weather histories concurrently (error
+    # precedence unchanged: the CAMS result/exception surfaces first).
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        aq_future = pool.submit(fetch_cams_hourly, city, {"past_days": days, "forecast_days": 1})
+        w_future = pool.submit(_fetch_openmeteo_hourly,
+                               "https://api.open-meteo.com/v1/forecast", w_params)
+        aq = aq_future.result()
+        w_raw = w_future.result()
+    aq["AQI"] = _aqi_from_pollutant_rows(
+        aq, {"PM2.5": "pm2_5_cams", "PM10": "pm10_cams", "NO2": "no2_cams",
+             "SO2": "so2_cams", "CO": "co_cams_ugm3", "O3": "o3_cams"})
     weather = w_raw.rename(columns={
         "temperature_2m": "temp_c", "relative_humidity_2m": "humidity_pct",
         "wind_speed_10m": "wind_speed_kph", "wind_direction_10m": "wind_direction_deg",

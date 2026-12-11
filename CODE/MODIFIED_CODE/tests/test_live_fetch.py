@@ -6,7 +6,10 @@ import unittest
 import urllib.error
 from unittest import mock
 
+import pandas as pd
+
 from forecasting import live as live_mod
+from forecasting import live_forecast
 
 
 class _Resp:
@@ -111,6 +114,57 @@ class TestFetchCityLiveParallel(unittest.TestCase):
         with mock.patch.object(live_mod, "_fetch_json", side_effect=fake_fetch):
             with self.assertRaisesRegex(RuntimeError, "weather down"):
                 live_mod.fetch_city_live("Delhi", forecast_days=1)
+
+
+class TestBuildLiveFrameParallel(unittest.TestCase):
+    """Level 3.74: CAMS + weather history fetches run concurrently."""
+
+    def _frames(self):
+        now = pd.Timestamp.now(tz="Asia/Kolkata").floor("h").tz_localize(None)
+        stamps = [now - pd.Timedelta(hours=2), now - pd.Timedelta(hours=1)]
+        aq = pd.DataFrame({"Timestamp": stamps, "pm2_5_cams": [50.0, 60.0],
+                           "pm10_cams": [80.0, 90.0], "no2_cams": [10.0, 12.0],
+                           "so2_cams": [2.0, 3.0], "co_cams_ugm3": [300.0, 320.0],
+                           "o3_cams": [20.0, 22.0]})
+        weather = pd.DataFrame({"Timestamp": stamps, "temperature_2m": [25.0, 26.0],
+                                "relative_humidity_2m": [40.0, 42.0], "wind_speed_10m": [5.0, 6.0],
+                                "wind_direction_10m": [180.0, 190.0],
+                                "surface_pressure": [1000.0, 1001.0], "precipitation": [0.0, 0.0]})
+        return aq, weather
+
+    def test_cams_and_weather_on_parallel_threads(self):
+        aq_df, weather_df = self._frames()
+        idents = []
+
+        def fake_cams(city, params):
+            idents.append(threading.get_ident())
+            time.sleep(0.05)
+            return aq_df.copy()
+
+        def fake_weather(url, params):
+            idents.append(threading.get_ident())
+            time.sleep(0.05)
+            return weather_df.copy()
+
+        with mock.patch.object(live_forecast, "fetch_cams_hourly", side_effect=fake_cams), \
+             mock.patch.object(live_forecast, "_fetch_openmeteo_hourly", side_effect=fake_weather):
+            frame = live_forecast.build_live_frame("Delhi", days=1)
+        self.assertGreaterEqual(len(set(idents)), 2)
+        self.assertEqual(frame["City"].iloc[0], "Delhi")
+        self.assertGreater(frame["AQI"].notna().sum(), 0)
+        self.assertIn("temp_c", frame.columns)
+
+    def test_cams_error_surfaces_first(self):
+        _, weather_df = self._frames()
+
+        def bad_cams(city, params):
+            raise RuntimeError("aq down")
+
+        with mock.patch.object(live_forecast, "fetch_cams_hourly", side_effect=bad_cams), \
+             mock.patch.object(live_forecast, "_fetch_openmeteo_hourly",
+                               return_value=weather_df.copy()):
+            with self.assertRaisesRegex(RuntimeError, "aq down"):
+                live_forecast.build_live_frame("Delhi", days=1)
 
 
 if __name__ == "__main__":

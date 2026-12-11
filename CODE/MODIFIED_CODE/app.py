@@ -104,6 +104,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.73: fetch_city_live fetches weather+air-quality concurrently
   (2-thread pool, weather error precedence unchanged) -- the last serial
   network pair on the /live critical path.
+- Level 3.74: build_live_frame fetches CAMS + weather histories
+  concurrently (CAMS error precedence unchanged) -- same pattern for the
+  forecast live-mode origin builder.
 """
 import gzip
 import json
@@ -133,7 +136,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.73"
+LEVEL_VERSION = "3.74"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
