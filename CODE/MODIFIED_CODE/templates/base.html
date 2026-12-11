@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}Smart air pollution detection, forecasting and live monitoring for Indian cities (official CPCB NAQI).{% endblock %}">
+  <title>{% block title %}Smart Air Pollution Detector{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="nav-inner">
+    <a class="brand" href="/">Smart Air Pollution Detector</a>
+    <nav aria-label="Primary">
+      <ul class="nav-links">
+        {% for href, label in [("/", "Home"), ("/lookup", "Lookup"), ("/load", "Upload"), ("/view", "View"), ("/preprocess", "Preprocess"), ("/model", "Model"), ("/prediction", "Detect"), ("/forecast", "Forecast"), ("/live", "Live Dashboard")] %}
+        <li><a href="{{ href }}"{% if request.path == href %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main" class="container">
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span>Smart Air Pollution Detector — CPCB NAQI detection, city-blind forecasting, live monitoring for Indian cities.</span>
+    <span><a href="/api/v1/cities">API</a> · <a href="/healthz">Health</a> · <a href="https://github.com/GOPAL715/Smart-Air-Pollution-Detection-using-Machine-Learning">GitHub</a></span>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

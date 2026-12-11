@@ -1,142 +1,57 @@
-<!DOCTYPE HTML>
-<!--
-	Greatness by FreeHTML5.co
-	Twitter: http://twitter.com/fh5co
-	URL: http://FreeHTML5.co
--->
-<html lang="en">
-	<head>
-	<meta charset="utf-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<title>Air Pollution</title>
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="description" content="Free HTML5 Website Template by FreeHTML5.co" />
-	<meta name="keywords" content="free website templates, free html5, free template, free bootstrap, free website template, html5, css3, mobile first, responsive" />
-	<meta name="author" content="FreeHTML5.co" />
+{% extends "base.html" %}
+{% block title %}Air Quality Lookup — Smart Air Pollution Detector{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Detecting air pollution with machine learning</h1>
+  <p class="lede">Enter a city and a date — we fetch CPCB measured data (283 cities), OpenAQ
+     stations or the CAMS model ourselves and report the official Indian AQI, pollutants,
+     weather and an ML prediction.</p>
+  <form method="post" action="{{ url_for('lookup') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="city">City</label>
+        <select name="city" id="city">
+          {% for c in cities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input type="date" id="date" name="date" value="{{ today_date }}" required>
+      </div>
+      <button class="btn" type="submit">Get Air Quality</button>
+    </div>
+  </form>
+</section>
 
-  	<!-- Facebook and Twitter integration -->
-	<meta property="og:title" content=""/>
-	<meta property="og:image" content=""/>
-	<meta property="og:url" content=""/>
-	<meta property="og:site_name" content=""/>
-	<meta property="og:description" content=""/>
-	<meta name="twitter:title" content="" />
-	<meta name="twitter:image" content="" />
-	<meta name="twitter:url" content="" />
-	<meta name="twitter:card" content="" />
+<div class="grid">
+  <div class="card">
+    <h2>Detect</h2>
+    <p>Predict the official CPCB NAQI category (Good → Severe) from a row of pollutant
+       measurements. The detector is city-blind, so it works for <strong>every city</strong>.</p>
+    <p><a href="/prediction">Manual detection form</a></p>
+  </div>
+  <div class="card">
+    <h2>Forecast</h2>
+    <p>Hourly AQI forecasts 1–168 hours ahead for 130 trained cities (283 in snapshot mode),
+       blended 50% with persistence, with calibrated prediction intervals.</p>
+    <p><a href="/forecast">Forecast page</a></p>
+  </div>
+  <div class="card">
+    <h2>Live dashboard</h2>
+    <p>Current weather and CAMS model air quality (labelled as model), measured CPCB snapshot,
+       live OpenAQ stations and per-station extremes for the 10 dashboard cities.</p>
+    <p><a href="/live">Live dashboard</a></p>
+  </div>
+</div>
 
-	<link href='https://fonts.googleapis.com/css?family=Raleway:400,300,600,400italic,700' rel='stylesheet' type='text/css'>
-	
-	<!-- Animate.css -->
-	<link rel="stylesheet" href="static/css/animate.css">
-	<!-- Icomoon Icon Fonts-->
-	<link rel="stylesheet" href="static/css/icomoon.css">
-	<!-- Bootstrap  -->
-	<link rel="stylesheet" href="static/css/bootstrap.css">
-
-	<!-- Magnific Popup -->
-	<link rel="stylesheet" href="static/css/magnific-popup.css">
-
-	<!-- Owl Carousel  -->
-	<link rel="stylesheet" href="static/css/owl.carousel.min.css">
-	<link rel="stylesheet" href="static/css/owl.theme.default.min.css">
-
-	<!-- Theme style  -->
-	<link rel="stylesheet" href="static/css/style.css">
-	<link rel="stylesheet" href="static/css/modern-ui.css">
-
-	<!-- Modernizr JS -->
-	<script src="static/js/modernizr-2.6.2.min.js"></script>
-	<!-- FOR IE9 below -->
-	<!--[if lt IE 9]>
-	<script src="static/js/respond.min.js"></script>
-	<![endif]-->
-
-	</head>
-	<body >
-		
-	<div class="gtco-loader"></div>
-	
-	<div id="page">
-	<nav class="gtco-nav" role="navigation">
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-xs-2">
-					<div id="gtco-logo" style="font-size:18.5px"><a href="/">Air Pollution</a></div>
-				</div>
-				<div class="col-xs-10 text-right menu-1">
-					<ul>
-						<li class="active"><a href="/">Home</a></li>
-						<li><a href="/load">Upload Dataset</a></li>
-						<li><a href="/forecast">Forecast</a></li>
-						<li><a href="/live">Live Dashboard</a></li>
-						<li><a href="/model">Model</a></li>
-						<li><a href="/prediction">Prediction</a></li>
-
-					</ul>
-				</div>
-			</div>
-			
-		</div>
-	</nav>
-
-	<header id="gtco-header" class="gtco-cover" role="banner" style="background-image:url(static/images/airpollution.jpeg);">
-		<div class="overlay"></div>
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-md-12 col-md-offset-0 text-center">
-					<div class="display-t">
-						<div class="display-tc animate-box" data-animate-effect="fadeIn">
-							<h1>DETECTING AIR POLLUTION</h1>
-							<h2>With the help of Machine Learning</h2>
-							<p>
-								<form action="/lookup" method="post" style="display:inline-block;">
-									<select name="city" aria-label="City" style="height:46px; border-radius:6px; padding:0 10px; color:#111;">
-										{% for c in cities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
-									</select>
-									<input type="date" name="date" value="{{ today_date }}" required aria-label="Date" style="height:46px; border-radius:6px; padding:0 10px; color:#111;">
-									<button type="submit" class="btn btn-primary btn-lg">Get Air Quality</button>
-								</form>
-<!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</header>
-	
-
-
-
-
-
-
-
-
-
-
-	<div class="gototop js-top">
-		<a href="#" class="js-gotop"><i class="icon-arrow-up"></i></a>
-	</div>
-	
-	<!-- jQuery -->
-	<script src="static/js/jquery.min.js"></script>
-	<!-- jQuery Easing -->
-	<script src="static/js/jquery.easing.1.3.js"></script>
-	<!-- Bootstrap -->
-	<script src="static/js/bootstrap.min.js"></script>
-	<!-- Waypoints -->
-	<script src="static/js/jquery.waypoints.min.js"></script>
-	<!-- Carousel -->
-	<script src="static/js/owl.carousel.min.js"></script>
-	<!-- countTo -->
-	<script src="static/js/jquery.countTo.js"></script>
-	<!-- Magnific Popup -->
-	<script src="static/js/jquery.magnific-popup.min.js"></script>
-	<script src="static/js/magnific-popup-options.js"></script>
-	<!-- Main -->
-	<script src="static/js/main.js"></script>
-
-	</body>
-</html>
-
+<div class="card">
+  <h2>Train your own detector</h2>
+  <p>Upload a daily air-quality CSV (the original CPCB 2015–2019 dataset format), preview it,
+     preprocess with per-city median imputation and a time-based split, train a classifier,
+     then use it on the prediction page. Steps:
+     <a href="/load">Upload</a> · <a href="/view">View</a> · <a href="/preprocess">Preprocess</a> ·
+     <a href="/model">Model</a> · <a href="/prediction">Detect</a></p>
+  <p class="note">Machine-readable access: <a href="/api/v1/cities">/api/v1/cities</a> ·
+     <a href="/api/v1/lookup?city=Delhi">/api/v1/lookup</a> · <a href="/healthz">/healthz</a></p>
+</div>
+{% endblock %}

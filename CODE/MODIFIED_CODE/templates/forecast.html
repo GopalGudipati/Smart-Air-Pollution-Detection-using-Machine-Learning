@@ -1,106 +1,104 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Hourly AQI forecasts (+1h to +168h) for Indian cities from CPCB measurements with persistence blending, prediction intervals, multi-city tables and CSV export.">
-  <title>Air Pollution Forecast (Level 2)</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #0b2239; color: #eaf2f8; margin: 0; }
-    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
-    a { color: #7fd4ff; }
-    select, button { font-size: 16px; padding: 8px 10px; margin: 4px 6px 12px 0; }
-    button { background: #117a65; color: white; border: 0; border-radius: 4px; cursor: pointer; }
-    .card { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 18px 22px; margin-top: 18px; overflow-x: auto; }
-    .big { font-size: 30px; font-weight: bold; color: #7fd4ff; }
-    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
-    th, td { border-bottom: 1px solid rgba(255,255,255,0.18); padding: 6px 8px; text-align: left; }
-    .note { color: #bcd3e6; font-size: 14px; }
-  </style>
-</head>
-<body>
-<main>
-  <p><a href="/">Home</a> &middot; <a href="/prediction">Detect (Level 1)</a> &middot; <a href="/live">Live Dashboard (Level 3)</a></p>
-  <h1>Hourly AQI Forecast &mdash; Levels 2&ndash;3.12</h1>
-  <p>Direct forecast model (CatBoost selected automatically per horizon) trained on
-     official CPCB hourly AQI (city median across stations, 2017&ndash;2023) plus
-     Open-Meteo ERA5 weather. Choose a data mode: the original dataset origin (2023),
-     the fresher CPCB measured snapshot (Jan 2026), experimental live CAMS (today),
-     or measured OpenAQ stations (needs API key).</p>
+{% extends "base.html" %}
+{% block title %}Air Pollution Forecast — Smart Air Pollution Detector{% endblock %}
+{% block meta_description %}Hourly AQI forecasts (+1h to +168h) for Indian cities from CPCB measurements with persistence blending, prediction intervals, multi-city tables and CSV export.{% endblock %}
+{% block content %}
+<h1 class="page-title">Hourly AQI Forecast</h1>
+<p class="page-intro">Direct forecast models (CatBoost) trained on official CPCB hourly AQI
+   (city median across stations, 2017–2023) pooled city-blind over 130 cities, blended 50% with
+   persistence. Choose a data mode — dataset origin (2023), the fresher CPCB measured snapshot
+   (Jan 2026, all 283 cities), experimental live CAMS (today, 10 cities), or measured OpenAQ
+   stations (10 cities, needs API key).</p>
 
-  <form method="post" action="{{ url_for('forecast') }}">
-    <label for="city">City</label>
-    <select name="city" id="city">
-      {% for c in cities %}
-      <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
-      {% endfor %}
-    </select>
-    <label for="horizon">Horizon</label>
-    <select name="horizon" id="horizon">
-      {% for h in [1, 24, 72, 168] %}
-      <option value="{{ h }}" {% if h == horizon %}selected{% endif %}>+{{ h }}h</option>
-      {% endfor %}
-    </select>
-    <label for="mode">Data mode</label>
-    <select name="mode" id="mode">
-      <option value="dataset" {% if selected_mode == 'dataset' %}selected{% endif %}>Dataset 2017-2023 (measured)</option>
-      <option value="snapshot" {% if selected_mode == 'snapshot' %}selected{% endif %}>CPCB snapshot Jan 2026 (measured)</option>
-      <option value="live" {% if selected_mode == 'live' %}selected{% endif %}>Live CAMS today (experimental)</option>
-      <option value="openaq" {% if selected_mode == 'openaq' %}selected{% endif %}>OpenAQ stations live (needs API key)</option>
-    </select>
-    <label for="group">Health profile</label>
-    <select name="group" id="group">
-      <option value="general" {% if selected_group == 'general' %}selected{% endif %}>General</option>
-      <option value="asthma" {% if selected_group == 'asthma' %}selected{% endif %}>Asthma</option>
-      <option value="heart" {% if selected_group == 'heart' %}selected{% endif %}>Heart condition</option>
-      <option value="elderly" {% if selected_group == 'elderly' %}selected{% endif %}>Elderly</option>
-      <option value="children" {% if selected_group == 'children' %}selected{% endif %}>Children</option>
-    </select>
-    <button type="submit">Forecast</button>
-    <button type="submit" name="export" value="1">Export CSV</button>
-  </form>
-  <p class="note">{{ mode_note }}</p>
-  {% if blend_note %}<p class="note">{{ blend_note }}</p>{% endif %}
-
-  {% if msg %}<p><strong>{{ msg }}</strong></p>{% endif %}
-
-  {% if predicted_category %}
-  <div class="card">
-    <div><span class="big">{{ predicted_aqi }}</span> &mdash; {{ predicted_category }} AQI
-         ({{ selected_city }}, +{{ horizon }}h)</div>
-    <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
-       Target time: <strong>{{ target_time }}</strong></p>
-    {% if interval %}<p>80% prediction interval: <strong>{{ interval[0] }}&ndash;{{ interval[1] }}</strong> AQI<br>
-       <span class="note">{{ interval_note }}</span></p>{% endif %}
-    <p>{{ advisory }}</p>
-    {% if chart_svg %}{{ chart_svg|safe }}{% endif %}
-    <p class="note">{{ mode_note }}</p>
+<form method="post" action="{{ url_for('forecast') }}">
+  <div class="form-row">
+    <div class="field">
+      <label for="city">City</label>
+      <select name="city" id="city">
+        {% for c in cities %}
+        <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="horizon">Horizon</label>
+      <select name="horizon" id="horizon">
+        {% for h in [1, 24, 72, 168] %}
+        <option value="{{ h }}" {% if h == horizon %}selected{% endif %}>+{{ h }}h</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="mode">Data mode</label>
+      <select name="mode" id="mode">
+        <option value="dataset" {% if selected_mode == 'dataset' %}selected{% endif %}>Dataset 2017-2023 (measured)</option>
+        <option value="snapshot" {% if selected_mode == 'snapshot' %}selected{% endif %}>CPCB snapshot Jan 2026 (measured)</option>
+        <option value="live" {% if selected_mode == 'live' %}selected{% endif %}>Live CAMS today (experimental)</option>
+        <option value="openaq" {% if selected_mode == 'openaq' %}selected{% endif %}>OpenAQ stations live (needs API key)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="group">Health profile</label>
+      <select name="group" id="group">
+        <option value="general" {% if selected_group == 'general' %}selected{% endif %}>General</option>
+        <option value="asthma" {% if selected_group == 'asthma' %}selected{% endif %}>Asthma</option>
+        <option value="heart" {% if selected_group == 'heart' %}selected{% endif %}>Heart condition</option>
+        <option value="elderly" {% if selected_group == 'elderly' %}selected{% endif %}>Elderly</option>
+        <option value="children" {% if selected_group == 'children' %}selected{% endif %}>Children</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Forecast</button>
+    <button class="btn btn-ghost" type="submit" name="export" value="1">Export CSV</button>
   </div>
+</form>
+<p class="note">{{ mode_note }}</p>
+{% if blend_note %}<p class="note">{{ blend_note }}</p>{% endif %}
 
-  {% if cities_table %}
-  <div class="card">
-    <h2>All cities &mdash; blended +{{ horizon }}h forecast ({{ selected_mode }} mode)</h2>
+{% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
+
+{% if predicted_category %}
+<div class="card">
+  <div><span class="big-aqi aqi-{{ predicted_category|replace(' ', '-') }}">{{ predicted_aqi }}</span>
+       &mdash; {{ predicted_category }} AQI ({{ selected_city }}, +{{ horizon }}h)
+       <span class="badge">{{ predicted_category }}</span></div>
+  <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
+     Target time: <strong>{{ target_time }}</strong></p>
+  {% if interval %}<p>80% prediction interval: <strong>{{ interval[0] }}&ndash;{{ interval[1] }}</strong> AQI<br>
+     <span class="note">{{ interval_note }}</span></p>{% endif %}
+  <p>{{ advisory }}</p>
+  {% if chart_svg %}{{ chart_svg|safe }}{% endif %}
+  <p class="note">{{ mode_note }}</p>
+</div>
+
+{% if cities_table %}
+<div class="card">
+  <h2>All cities &mdash; blended +{{ horizon }}h forecast ({{ selected_mode }} mode)</h2>
+  <div class="table-wrap table-wrap-scroll">
     <table>
-      <tr><th>#</th><th>City</th><th>Origin</th><th>Current AQI</th><th>Predicted AQI</th><th>Category</th></tr>
+      <thead><tr><th scope="col">#</th><th scope="col">City</th><th scope="col">Origin</th><th scope="col">Current AQI</th><th scope="col">Predicted AQI</th><th scope="col">Category</th></tr></thead>
+      <tbody>
       {% for r in cities_table %}
       <tr><td>{{ loop.index }}</td><td>{{ r.city }}</td><td>{{ r.origin_time }}</td>
           <td>{{ r.current_aqi }}</td><td><strong>{{ r.predicted_aqi }}</strong></td><td>{{ r.category }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
-    <p class="note">Ranked highest first. Same blended model as above; dataset/snapshot modes only.</p>
   </div>
-  {% endif %}
+  <p class="note">Ranked highest first. Same blended model as above; dataset/snapshot modes only.</p>
+</div>
+{% endif %}
 
-  <div class="card">
-    <h2>Last 24 observed hours ({{ selected_city }})</h2>
+<div class="card">
+  <h2>Last 24 observed hours ({{ selected_city }})</h2>
+  <div class="table-wrap table-wrap-scroll">
     <table>
-      <tr><th>Timestamp</th><th>AQI</th></tr>
+      <thead><tr><th scope="col">Timestamp</th><th scope="col">AQI</th></tr></thead>
+      <tbody>
       {% for t, aqi in recent_rows %}
       <tr><td>{{ t }}</td><td>{{ aqi|round(1) }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
   </div>
-  {% endif %}
-</main>
-</body>
-</html>
+</div>
+{% endif %}
+{% endblock %}

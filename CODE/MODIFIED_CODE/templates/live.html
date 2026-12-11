@@ -1,103 +1,92 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Live air-quality dashboard: Open-Meteo weather, CAMS model air quality, OpenAQ measured stations and CPCB snapshot NAQI for Indian cities.">
-  <title>Live Air Quality Dashboard (Level 3)</title>
+{% extends "base.html" %}
+{% block title %}Live Air Quality Dashboard — Smart Air Pollution Detector{% endblock %}
+{% block meta_description %}Live air-quality dashboard: Open-Meteo weather, CAMS model air quality, OpenAQ measured stations and CPCB snapshot NAQI for Indian cities.{% endblock %}
+{% block extra_head %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <style>
-    body { font-family: Arial, sans-serif; background: #0b2239; color: #eaf2f8; margin: 0; }
-    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 52px; }
-    a { color: #7fd4ff; }
-    select, button { font-size: 16px; padding: 8px 10px; margin: 4px 6px 12px 0; }
-    button { background: #117a65; color: white; border: 0; border-radius: 4px; cursor: pointer; }
-    .card { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 18px 22px; margin-top: 18px; overflow-x: auto; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .stat { background: rgba(255,255,255,0.07); border-radius: 8px; padding: 12px 16px; }
-    .stat b { display: block; font-size: 24px; color: #ffb347; margin-top: 4px; }
-    table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
-    th, td { border-bottom: 1px solid rgba(255,255,255,0.18); padding: 6px 8px; text-align: left; }
-    .note { color: #bcd3e6; font-size: 14px; }
-    .warn { color: #ffd166; }
-    #map { height: 340px; border-radius: 8px; margin-top: 10px; }
-  </style>
-</head>
-<body>
-<main>
-  <p><a href="/">Home</a> &middot; <a href="/prediction">Detect (Level 1)</a> &middot; <a href="/forecast">Forecast (Level 2)</a></p>
-  <h1>Live Air Quality Dashboard &mdash; Level 3</h1>
+{% endblock %}
+{% block content %}
+<h1 class="page-title">Live Air Quality Dashboard</h1>
 
-  <form method="get" action="{{ url_for('live') }}">
-    <label for="city">City</label>
-    <select name="city" id="city">
-      {% for c in cities %}
-      <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit">Show city</button>
-    <button type="submit" name="refresh" value="1">Refresh live data</button>
-  </form>
-  {% if msg %}<p class="warn"><strong>{{ msg }}</strong></p>{% endif %}
-
-  {% if dashboard %}
-  <div class="card">
-    <h2>{{ selected_city }} &mdash; current conditions</h2>
-    <p class="note">Fetched {{ dashboard.fetched_at }} (UTC) from Open-Meteo. Weather is a forecast-model
-       estimate for the city centre; air-quality values prefixed CAMS are the Copernicus model
-       (~45 km over India), <strong>not</strong> CPCB station measurements.</p>
-    <div class="grid">
-      <div class="stat">Temperature<b>{{ dashboard.weather_current.temperature_2m|round(1) }} °C</b></div>
-      <div class="stat">Humidity<b>{{ dashboard.weather_current.relative_humidity_2m|round(0) }} %</b></div>
-      <div class="stat">Wind<b>{{ dashboard.weather_current.wind_speed_10m|round(1) }} km/h</b></div>
-      <div class="stat">Pressure<b>{{ dashboard.weather_current.surface_pressure|round(0) }} hPa</b></div>
-      <div class="stat">CAMS PM2.5<b>{{ dashboard.aq_current.pm2_5|round(1) }} µg/m³</b></div>
-      <div class="stat">CAMS PM10<b>{{ dashboard.aq_current.pm10|round(1) }} µg/m³</b></div>
-      <div class="stat">CAMS NO₂<b>{{ dashboard.aq_current.nitrogen_dioxide|round(1) }} µg/m³</b></div>
-      <div class="stat">CAMS O₃<b>{{ dashboard.aq_current.ozone|round(1) }} µg/m³</b></div>
+<form method="get" action="{{ url_for('live') }}">
+  <div class="form-row">
+    <div class="field">
+      <label for="city">City</label>
+      <select name="city" id="city">
+        {% for c in cities %}
+        <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
     </div>
+    <button class="btn" type="submit">Show city</button>
+    <button class="btn btn-ghost" type="submit" name="refresh" value="1">Refresh live data</button>
   </div>
+</form>
+{% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
-  <div class="card">
-    <h2>CAMS PM2.5 forecast &mdash; next 7 days (model, not measurement)</h2>
-    {{ chart_svg|safe }}
-    <p class="note">For a measurement-based forecast from CPCB history, use the
-       <a href="/forecast">Level-2 forecast page</a>.</p>
+{% if dashboard %}
+<div class="card">
+  <h2>{{ selected_city }} &mdash; current conditions</h2>
+  <p class="note">Fetched {{ dashboard.fetched_at }} (UTC) from Open-Meteo. Weather is a forecast-model
+     estimate for the city centre; air-quality values prefixed CAMS are the Copernicus model
+     (~45 km over India), <strong>not</strong> CPCB station measurements.</p>
+  <div class="grid">
+    <div class="stat">Temperature<b>{{ dashboard.weather_current.temperature_2m|round(1) }} °C</b></div>
+    <div class="stat">Humidity<b>{{ dashboard.weather_current.relative_humidity_2m|round(0) }} %</b></div>
+    <div class="stat">Wind<b>{{ dashboard.weather_current.wind_speed_10m|round(1) }} km/h</b></div>
+    <div class="stat">Pressure<b>{{ dashboard.weather_current.surface_pressure|round(0) }} hPa</b></div>
+    <div class="stat">CAMS PM2.5<b>{{ dashboard.aq_current.pm2_5|round(1) }} µg/m³</b></div>
+    <div class="stat">CAMS PM10<b>{{ dashboard.aq_current.pm10|round(1) }} µg/m³</b></div>
+    <div class="stat">CAMS NO₂<b>{{ dashboard.aq_current.nitrogen_dioxide|round(1) }} µg/m³</b></div>
+    <div class="stat">CAMS O₃<b>{{ dashboard.aq_current.ozone|round(1) }} µg/m³</b></div>
   </div>
-  {% endif %}
+</div>
 
-  <div class="card">
-    <h2>Map &mdash; all dashboard cities (CAMS PM2.5 now)</h2>
-    <div id="map"></div>
-    <p class="note">Map tiles need internet. If the map stays blank, use the table below.</p>
-  </div>
+<div class="card">
+  <h2>CAMS PM2.5 forecast &mdash; next 7 days (model, not measurement)</h2>
+  {{ chart_svg|safe }}
+  <p class="note">For a measurement-based forecast from CPCB history, use the
+     <a href="/forecast">Level-2 forecast page</a>.</p>
+</div>
+{% endif %}
 
-  <div class="card">
-    <h2>All cities now (Open-Meteo / CAMS)</h2>
+<div class="card">
+  <h2>Map &mdash; all dashboard cities (CAMS PM2.5 now)</h2>
+  <div id="map"></div>
+  <p class="note">Map tiles need internet. If the map stays blank, use the table below.</p>
+</div>
+
+<div class="card">
+  <h2>All cities now (Open-Meteo / CAMS)</h2>
+  <div class="table-wrap">
     <table>
-      <tr><th>City</th><th>Temp °C</th><th>Humidity %</th><th>Wind km/h</th><th>CAMS PM2.5 µg/m³</th><th>CAMS PM10 µg/m³</th><th>CAMS NO₂ µg/m³</th></tr>
+      <thead><tr><th scope="col">City</th><th scope="col">Temp °C</th><th scope="col">Humidity %</th><th scope="col">Wind km/h</th><th scope="col">CAMS PM2.5 µg/m³</th><th scope="col">CAMS PM10 µg/m³</th><th scope="col">CAMS NO₂ µg/m³</th></tr></thead>
+      <tbody>
       {% for r in all_cities %}
       <tr><td><a href="/live?city={{ r.city }}">{{ r.city }}</a></td><td>{{ r.temp_c if r.temp_c is not none else '-' }}</td>
           <td>{{ r.humidity_pct if r.humidity_pct is not none else '-' }}</td><td>{{ r.wind_speed_kph if r.wind_speed_kph is not none else '-' }}</td>
           <td>{{ r.pm2_5_cams if r.pm2_5_cams is not none else '-' }}</td><td>{{ r.pm10_cams if r.pm10_cams is not none else '-' }}</td>
           <td>{{ r.no2_cams if r.no2_cams is not none else '-' }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
   </div>
+</div>
 
-  <div class="card">
-    <h2>OpenAQ live stations (measured, v3)</h2>
-    {% if not openaq_configured %}
-    <p class="note">Not configured. Get a free API key at
-       <a href="https://explore.openaq.org">explore.openaq.org</a> (sign up &rarr; Settings &rarr; API key),
-       then set <code>OPENAQ_API_KEY</code> in your environment or in a <code>.env</code> file next to
-       <code>app.py</code> (see <code>.env.example</code>). This card then shows truly live ground-station
-       readings near the selected city. Never commit a real key.</p>
-    {% elif openaq_error %}
-    <p class="warn">OpenAQ fetch failed: {{ openaq_error }}</p>
-    {% elif openaq_table %}
+<div class="card">
+  <h2>OpenAQ live stations (measured, v3)</h2>
+  {% if not openaq_configured %}
+  <p class="note">Not configured. Get a free API key at
+     <a href="https://explore.openaq.org">explore.openaq.org</a> (sign up &rarr; Settings &rarr; API key),
+     then set <code>OPENAQ_API_KEY</code> in your environment or in a <code>.env</code> file next to
+     <code>app.py</code> (see <code>.env.example</code>). This card then shows truly live ground-station
+     readings near the selected city. Never commit a real key.</p>
+  {% elif openaq_error %}
+  <p class="warn">OpenAQ fetch failed: {{ openaq_error }}</p>
+  {% elif openaq_table %}
+  <div class="table-wrap">
     <table>
-      <tr><th>Location</th><th>Locality</th><th>Latest (UTC)</th><th>PM2.5 µg/m³</th><th>PM10 µg/m³</th><th>NO₂ µg/m³</th><th>AQI</th><th>Category</th></tr>
+      <thead><tr><th scope="col">Location</th><th scope="col">Locality</th><th scope="col">Latest (UTC)</th><th scope="col">PM2.5 µg/m³</th><th scope="col">PM10 µg/m³</th><th scope="col">NO₂ µg/m³</th><th scope="col">AQI</th><th scope="col">Category</th></tr></thead>
+      <tbody>
       {% for r in openaq_table %}
       <tr><td>{{ r.location }}</td><td>{{ r.locality }}</td><td>{{ r.datetime_utc }}</td>
           <td>{{ r.parameters.get('PM2.5') if r.parameters.get('PM2.5') is not none else '-' }}</td>
@@ -105,52 +94,63 @@
           <td>{{ r.parameters.get('NO2') if r.parameters.get('NO2') is not none else '-' }}</td>
           <td>{{ r.aqi if r.aqi is not none else '-' }}</td><td>{{ r.category if r.category else '-' }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
-    {% else %}
-    <p class="note">OpenAQ is configured but returned no locations with fresh data near {{ selected_city }} right now.</p>
-    {% endif %}
   </div>
+  {% else %}
+  <p class="note">OpenAQ is configured but returned no locations with fresh data near {{ selected_city }} right now.</p>
+  {% endif %}
+</div>
 
-  {% if station_analysis %}
-  <div class="card">
-    <h2>Station extremes &mdash; {{ selected_city }} (OpenAQ fortnight, descriptive)</h2>
-    <p class="note">{{ station_analysis.locations }} locations, {{ station_analysis.hours }} hours
-       ({{ station_analysis.range[0] }} to {{ station_analysis.range[1] }}). Median within-city hourly
-       IQR of AQI across stations: <strong>{{ station_analysis.median_within_city_hourly_iqr_aqi }}</strong> points —
-       spread the city median hides. Ranking by fortnight-mean PM2.5; 14 days is too short to train station forecasters.</p>
+{% if station_analysis %}
+<div class="card">
+  <h2>Station extremes &mdash; {{ selected_city }} (OpenAQ fortnight, descriptive)</h2>
+  <p class="note">{{ station_analysis.locations }} locations, {{ station_analysis.hours }} hours
+     ({{ station_analysis.range[0] }} to {{ station_analysis.range[1] }}). Median within-city hourly
+     IQR of AQI across stations: <strong>{{ station_analysis.median_within_city_hourly_iqr_aqi }}</strong> points —
+     spread the city median hides. Ranking by fortnight-mean PM2.5; 14 days is too short to train station forecasters.</p>
+  <div class="table-wrap">
     <table>
-      <tr><th>Station (location)</th><th>Mean PM2.5 µg/m³</th><th>Mean AQI</th><th>Hours</th></tr>
+      <thead><tr><th scope="col">Station (location)</th><th scope="col">Mean PM2.5 µg/m³</th><th scope="col">Mean AQI</th><th scope="col">Hours</th></tr></thead>
+      <tbody>
       {% for s in station_analysis.top_stations_by_pm25 %}
       <tr><td>{{ s.location_name }}</td><td>{{ s.mean_pm25 if s.mean_pm25 is not none else '-' }}</td>
           <td>{{ s.mean_aqi if s.mean_aqi is not none else '-' }}</td><td>{{ s.hours }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
   </div>
-  {% endif %}
+</div>
+{% endif %}
 
-  {% if snapshot %}
-  <div class="card">
-    <h2>CPCB measured snapshot &mdash; {{ selected_city }}</h2>
-    <p>Latest station readings from the CPCB 15-minute file
-       (<strong>{{ snapshot.period_start }}</strong> to <strong>{{ snapshot.period_end }}</strong>, IST;
-        {{ snapshot.stations }} stations in {{ selected_city }}).
-       City NAQI from the median of each station's latest reading:
-       <strong>{{ snapshot.aqi }} &mdash; {{ snapshot.category }}</strong>
-       (dominant pollutant: {{ snapshot.dominant }}).<br>
-       <span class="note">{{ snapshot.advisory }} This file is a one-week snapshot (Dec 2025), not live telemetry.</span></p>
+{% if snapshot %}
+<div class="card">
+  <h2>CPCB measured snapshot &mdash; {{ selected_city }}</h2>
+  <p>Latest station readings from the CPCB 15-minute file
+     (<strong>{{ snapshot.period_start }}</strong> to <strong>{{ snapshot.period_end }}</strong>, IST;
+      {{ snapshot.stations }} stations in {{ selected_city }}).
+     City NAQI from the median of each station's latest reading:
+     <strong>{{ snapshot.aqi }} &mdash; {{ snapshot.category }}</strong>
+     (dominant pollutant: {{ snapshot.dominant }}).<br>
+     <span class="note">{{ snapshot.advisory }} This file is a one-week snapshot (Dec 2025), not live telemetry.</span></p>
+  <div class="table-wrap table-wrap-scroll">
     <table>
-      <tr><th>Station</th><th>Latest (IST)</th><th>PM2.5</th><th>PM10</th><th>NO₂</th><th>SO₂</th><th>CO mg/m³</th><th>O₃</th><th>Temp °C</th></tr>
+      <thead><tr><th scope="col">Station</th><th scope="col">Latest (IST)</th><th scope="col">PM2.5</th><th scope="col">PM10</th><th scope="col">NO₂</th><th scope="col">SO₂</th><th scope="col">CO mg/m³</th><th scope="col">O₃</th><th scope="col">Temp °C</th></tr></thead>
+      <tbody>
       {% for s in snapshot.station_rows %}
       <tr><td>{{ s.station }}</td><td>{{ s.time }}</td><td>{{ s['PM2.5'] if s['PM2.5'] is not none else '-' }}</td>
           <td>{{ s.PM10 if s.PM10 is not none else '-' }}</td><td>{{ s.NO2 if s.NO2 is not none else '-' }}</td>
           <td>{{ s.SO2 if s.SO2 is not none else '-' }}</td><td>{{ s.CO if s.CO is not none else '-' }}</td>
           <td>{{ s.O3 if s.O3 is not none else '-' }}</td><td>{{ s.temp_c if s.temp_c is not none else '-' }}</td></tr>
       {% endfor %}
+      </tbody>
     </table>
   </div>
-  {% endif %}
-</main>
+</div>
+{% endif %}
+{% endblock %}
 
+{% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   const cities = {{ map_cities|tojson }};
@@ -169,5 +169,4 @@
     if (points.length > 1) { map.fitBounds(points, { padding: [24, 24] }); }
   }
 </script>
-</body>
-</html>
+{% endblock %}

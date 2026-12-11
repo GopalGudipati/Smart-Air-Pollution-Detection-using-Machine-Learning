@@ -35,6 +35,9 @@ What was fixed vs. the original TK123941 code:
   snapshot-met weather); forecast city validation is now mode-aware.
 - Level 3.52: pooled base quantiles trained + honest coverage measured; interval
   notes quote pooled holdout coverage instead of city-aware-era references.
+- Level 3.54: entire UI rewritten -- shared base template + hand-rolled app.css
+  design system replacing the FreeHTML5/Bootstrap-3 chrome on all 9 pages;
+  SVG chart palette recoloured for the light theme.
 """
 import json
 import os
@@ -79,7 +82,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.52"
+LEVEL_VERSION = "3.54"
 
 
 def _load_cached_model(path):

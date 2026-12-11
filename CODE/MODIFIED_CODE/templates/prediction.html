@@ -1,165 +1,50 @@
-<!DOCTYPE HTML>
-<!--
-	Greatness by FreeHTML5.co
-	Twitter: http://twitter.com/fh5co
-	URL: http://FreeHTML5.co
--->
-<html lang="en">
-	<head>
-	<meta charset="utf-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<title>Air Pollution</title>
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="description" content="Free HTML5 Website Template by FreeHTML5.co" />
-	<meta name="keywords" content="free website templates, free html5, free template, free bootstrap, free website template, html5, css3, mobile first, responsive" />
-	<meta name="author" content="FreeHTML5.co" />
+{% extends "base.html" %}
+{% block title %}Detect AQI Category — Smart Air Pollution Detector{% endblock %}
+{% block content %}
+<h1 class="page-title">Detect air pollution — NAQI category prediction</h1>
+<p class="page-intro">Enter measured pollutant concentrations for any city. The city-blind
+   Level-1 model (CatBoost, trained on CPCB daily data with a time-based split) predicts the
+   official NAQI category. PM2.5 is intentionally <strong>not</strong> an input: the NAQI label is
+   computed from it, so feeding it in would be target leakage — the model estimates the category
+   from PM10 and the gases.</p>
 
-  	<!-- Facebook and Twitter integration -->
-	<meta property="og:title" content=""/>
-	<meta property="og:image" content=""/>
-	<meta property="og:url" content=""/>
-	<meta property="og:site_name" content=""/>
-	<meta property="og:description" content=""/>
-	<meta name="twitter:title" content="" />
-	<meta name="twitter:image" content="" />
-	<meta name="twitter:url" content="" />
-	<meta name="twitter:card" content="" />
+{% if msg %}<p class="alert" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
+{% if category %}<p class="alert"><strong>{{ advisory }}</strong></p>{% endif %}
 
-	<link href='https://fonts.googleapis.com/css?family=Raleway:400,300,600,400italic,700' rel='stylesheet' type='text/css'>
-
-	<!-- Animate.css -->
-	<link rel="stylesheet" href="static/css/animate.css">
-	<!-- Icomoon Icon Fonts-->
-	<link rel="stylesheet" href="static/css/icomoon.css">
-	<!-- Bootstrap  -->
-	<link rel="stylesheet" href="static/css/bootstrap.css">
-
-	<!-- Magnific Popup -->
-	<link rel="stylesheet" href="static/css/magnific-popup.css">
-
-	<!-- Owl Carousel  -->
-	<link rel="stylesheet" href="static/css/owl.carousel.min.css">
-	<link rel="stylesheet" href="static/css/owl.theme.default.min.css">
-
-	<!-- Theme style  -->
-	<link rel="stylesheet" href="static/css/style.css">
-	<link rel="stylesheet" href="static/css/modern-ui.css">
-
-	<!-- Modernizr JS -->
-	<script src="static/js/modernizr-2.6.2.min.js"></script>
-	<!-- FOR IE9 below -->
-	<!--[if lt IE 9]>
-	<script src="static/js/respond.min.js"></script>
-	<![endif]-->
-
-	<style>
-		/* Level 3.15 QA fix: template inputs were near-transparent over the photo background */
-		#page input, #page select { background: rgba(255,255,255,0.92) !important; color: #111 !important; }
-		#page input::placeholder { color: #444 !important; }
-	</style>
-	</head>
-	<body >
-
-	<div class="gtco-loader"></div>
-
-	<div id="page">
-	<nav class="gtco-nav" role="navigation">
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-xs-2">
-					<div id="gtco-logo" style="font-size:18.5px"><a href="/">Air Pollution</a></div>
-				</div>
-				<div class="col-xs-10 text-right menu-1">
-					<ul>
-						<li class="active"><a href="/">Home</a></li>
-						<li><a href="/load">Upload Dataset</a></li>
-
-						<li><a href="/model">Model</a></li>
-						<li><a href="/forecast">Forecast</a></li>
-						<li><a href="/live">Live Dashboard</a></li>
-					</ul>
-				</div>
-			</div>
-
-		</div>
-	</nav>
-
-	<header id="gtco-header" class="gtco-cover" role="banner" style="background-image:url(static/images/airpollution.jpeg);">
-		<div class="overlay"></div>
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-md-12 col-md-offset-0 text-center">
-					<div class="display-t">
-						<div class="display-tc animate-box" data-animate-effect="fadeIn">
-							<center><h3 style="color:cyan;"><b>{{msg}}</b></h3>
-							{% if category %}<h4 style="color:white;">{{ advisory }}</h4>{% endif %}</center>
-							<h1>DETECTING AIR POLLUTION</h1>
-							<h2>With the help of Machine Learning</h2>
-							<p>
-
-                                <form action="{{url_for('prediction')}}" method="post">
-<!--								<a href="/upload" class="btn btn-primary btn-lg">Get Started</a>-->
-
-                            <select name="city" style="width:187px; height:33.39px;" aria-label="City">
-                                {% for city in cities %}<option value="{{ city }}" {% if city == "Delhi" %}selected{% endif %}>{{ city }}</option>{% endfor %}
-                            </select>
-                            <input type="date" name="date" value="2019-01-01" aria-label="Date">
-                            <input type="text" name="PM10" placeholder="Enter PM10 Value" aria-label="Enter PM10 Value"><br><br>
-                            <!-- PM2.5 is intentionally NOT a model input: the NAQI label is
-                                 computed from it, so feeding it in would be target leakage.
-                                 The model estimates the AQI category from PM10 + gases. -->
-                            <input type="text" name="NO" placeholder="Enter NO Value" aria-label="Enter NO Value">
-                            <input type="text" name="NO2" placeholder="Enter NO2 Value" aria-label="Enter NO2 Value">
-                            <input type="text" name="NOx" placeholder="Enter NOx Value" aria-label="Enter NOx Value"><br><br>
-                               <input type="text" name="NH3" placeholder="Enter NH3 Value" aria-label="Enter NH3 Value">
-                            <input type="text" name="CO" placeholder="Enter CO Value" aria-label="Enter CO Value"><br><br>
-                            <input type="text" name="SO2" placeholder="Enter SO2 Value" aria-label="Enter SO2 Value">
-                            <input type="text" name="O3" placeholder="Enter O3 Value" aria-label="Enter O3 Value">
-                            <input type="text" name="Benzene" placeholder="Enter Benzene Value" aria-label="Enter Benzene Value"><br><br>
-                            <input type="text" name="Toluene" placeholder="Enter Toluene Value" aria-label="Enter Toluene Value">
-                            <input type="text" name="Xylene" placeholder="Enter Xylene Value" aria-label="Enter Xylene Value"><br><br>
-                            <input type="submit" value="Submit">
-                                </form>
-<!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</header>
-
-
-
-
-
-
-
-
-
-
-
-	<div class="gototop js-top">
-		<a href="#" class="js-gotop"><i class="icon-arrow-up"></i></a>
-	</div>
-
-	<!-- jQuery -->
-	<script src="static/js/jquery.min.js"></script>
-	<!-- jQuery Easing -->
-	<script src="static/js/jquery.easing.1.3.js"></script>
-	<!-- Bootstrap -->
-	<script src="static/js/bootstrap.min.js"></script>
-	<!-- Waypoints -->
-	<script src="static/js/jquery.waypoints.min.js"></script>
-	<!-- Carousel -->
-	<script src="static/js/owl.carousel.min.js"></script>
-	<!-- countTo -->
-	<script src="static/js/jquery.countTo.js"></script>
-	<!-- Magnific Popup -->
-	<script src="static/js/jquery.magnific-popup.min.js"></script>
-	<script src="static/js/magnific-popup-options.js"></script>
-	<!-- Main -->
-	<script src="static/js/main.js"></script>
-
-	</body>
-</html>
-
+<div class="card">
+  <form method="post" action="{{ url_for('prediction') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="city">City</label>
+        <select name="city" id="city" aria-label="City">
+          {% for city in cities %}<option value="{{ city }}" {% if city == "Delhi" %}selected{% endif %}>{{ city }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input type="date" id="date" name="date" aria-label="Date">
+      </div>
+    </div>
+    <div class="form-row" style="margin-top:14px;">
+      <div class="field"><label for="PM10">PM10 (µg/m³)</label><input type="text" id="PM10" name="PM10" placeholder="Enter PM10 Value" aria-label="Enter PM10 Value"></div>
+      <div class="field"><label for="NO">NO (µg/m³)</label><input type="text" id="NO" name="NO" placeholder="Enter NO Value" aria-label="Enter NO Value"></div>
+      <div class="field"><label for="NO2">NO2 (µg/m³)</label><input type="text" id="NO2" name="NO2" placeholder="Enter NO2 Value" aria-label="Enter NO2 Value"></div>
+      <div class="field"><label for="NOx">NOx (µg/m³)</label><input type="text" id="NOx" name="NOx" placeholder="Enter NOx Value" aria-label="Enter NOx Value"></div>
+    </div>
+    <div class="form-row" style="margin-top:12px;">
+      <div class="field"><label for="NH3">NH3 (µg/m³)</label><input type="text" id="NH3" name="NH3" placeholder="Enter NH3 Value" aria-label="Enter NH3 Value"></div>
+      <div class="field"><label for="CO">CO (mg/m³)</label><input type="text" id="CO" name="CO" placeholder="Enter CO Value" aria-label="Enter CO Value"></div>
+      <div class="field"><label for="SO2">SO2 (µg/m³)</label><input type="text" id="SO2" name="SO2" placeholder="Enter SO2 Value" aria-label="Enter SO2 Value"></div>
+      <div class="field"><label for="O3">O3 (µg/m³)</label><input type="text" id="O3" name="O3" placeholder="Enter O3 Value" aria-label="Enter O3 Value"></div>
+    </div>
+    <div class="form-row" style="margin-top:12px;">
+      <div class="field"><label for="Benzene">Benzene (µg/m³)</label><input type="text" id="Benzene" name="Benzene" placeholder="Enter Benzene Value" aria-label="Enter Benzene Value"></div>
+      <div class="field"><label for="Toluene">Toluene (µg/m³)</label><input type="text" id="Toluene" name="Toluene" placeholder="Enter Toluene Value" aria-label="Enter Toluene Value"></div>
+      <div class="field"><label for="Xylene">Xylene (µg/m³)</label><input type="text" id="Xylene" name="Xylene" placeholder="Enter Xylene Value" aria-label="Enter Xylene Value"></div>
+      <button class="btn" type="submit">Predict</button>
+    </div>
+  </form>
+  <p class="note">Units: µg/m³ for every pollutant except CO (mg/m³) — the same conventions as the training data.
+     Prefer not to type numbers? The <a href="/lookup">Lookup page</a> fetches measured data for a city + date itself.</p>
+</div>
+{% endblock %}

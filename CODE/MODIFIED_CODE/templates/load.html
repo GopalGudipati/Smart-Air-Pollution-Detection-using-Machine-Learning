@@ -1,149 +1,23 @@
-<!DOCTYPE HTML>
-<!--
-	Greatness by FreeHTML5.co
-	Twitter: http://twitter.com/fh5co
-	URL: http://FreeHTML5.co
--->
-<html lang="en">
-	<head>
-	<meta charset="utf-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<title>Air Pollution</title>
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="description" content="Free HTML5 Website Template by FreeHTML5.co" />
-	<meta name="keywords" content="free website templates, free html5, free template, free bootstrap, free website template, html5, css3, mobile first, responsive" />
-	<meta name="author" content="FreeHTML5.co" />
+{% extends "base.html" %}
+{% block title %}Upload Dataset — Smart Air Pollution Detector{% endblock %}
+{% block content %}
+<h1 class="page-title">Upload dataset</h1>
+<p class="page-intro">Upload a daily air-quality CSV in the original CPCB format
+   (City, Date, PM2.5, PM10, NO, NO2, NOx, NH3, CO, SO2, O3, Benzene, Toluene, Xylene).
+   Maximum size 16 MB. Your upload is kept in your own session only — step 1 of 4:
+   <a href="/load">Upload</a> → <a href="/view">View</a> → <a href="/preprocess">Preprocess</a> → <a href="/model">Model</a>.</p>
 
-  	<!-- Facebook and Twitter integration -->
-	<meta property="og:title" content=""/>
-	<meta property="og:image" content=""/>
-	<meta property="og:url" content=""/>
-	<meta property="og:site_name" content=""/>
-	<meta property="og:description" content=""/>
-	<meta name="twitter:title" content="" />
-	<meta name="twitter:image" content="" />
-	<meta name="twitter:url" content="" />
-	<meta name="twitter:card" content="" />
+{% if msg %}<p class="alert" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
-	<link href='https://fonts.googleapis.com/css?family=Raleway:400,300,600,400italic,700' rel='stylesheet' type='text/css'>
-
-	<!-- Animate.css -->
-	<link rel="stylesheet" href="static/css/animate.css">
-	<!-- Icomoon Icon Fonts-->
-	<link rel="stylesheet" href="static/css/icomoon.css">
-	<!-- Bootstrap  -->
-	<link rel="stylesheet" href="static/css/bootstrap.css">
-
-	<!-- Magnific Popup -->
-	<link rel="stylesheet" href="static/css/magnific-popup.css">
-
-	<!-- Owl Carousel  -->
-	<link rel="stylesheet" href="static/css/owl.carousel.min.css">
-	<link rel="stylesheet" href="static/css/owl.theme.default.min.css">
-
-	<!-- Theme style  -->
-	<link rel="stylesheet" href="static/css/style.css">
-	<link rel="stylesheet" href="static/css/modern-ui.css">
-
-	<!-- Modernizr JS -->
-	<script src="static/js/modernizr-2.6.2.min.js"></script>
-	<!-- FOR IE9 below -->
-	<!--[if lt IE 9]>
-	<script src="static/js/respond.min.js"></script>
-	<![endif]-->
-
-	</head>
-	<body >
-
-	<div class="gtco-loader"></div>
-
-	<div id="page">
-	<nav class="gtco-nav" role="navigation">
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-xs-2">
-					<div id="gtco-logo" style="font-size:18.5px"><a href="/">Air Pollution</a></div>
-				</div>
-				<div class="col-xs-10 text-right menu-1">
-					<ul>
-						<li ><a href="/">Home</a></li>
-						<li class="active"><a href="/load">Upload</a></li>
-                        <li class="active"><a href="/view">View</a></li>
-                        <li><a href="/preprocess">Preprocessing</a></li>
-                        <li><a href="/model">Model</a></li>
-                        <li><a href="/prediction">Prediction</a></li>
-                        <li><a href="/forecast">Forecast</a></li>
-                        <li><a href="/live">Live Dashboard</a></li>
-
-
-
-					</ul>
-				</div>
-			</div>
-
-		</div>
-	</nav>
-
-	<header id="gtco-header" class="gtco-cover" role="banner" style="background-image:url(static/images/airpollution.jpeg);">
-		<div class="overlay"></div>
-		<div class="gtco-container">
-			<div class="row">
-				<div class="col-md-12 col-md-offset-0 text-center">
-					<div class="display-t">
-
-						<div class="display-tc animate-box" data-animate-effect="fadeIn">
-							<center><h3>{{msg}}</h3></center>
-                            <h1>DETECTING AIR POLLUTION</h1>
-							<h2>With the help of Machine Learning</h2>
-							<p>
-
-
-
-                                <form action="{{url_for('load')}}" method="post" enctype="multipart/form-data">
-                                <center><input type="file" name="file" placeholder="Upload" aria-label="Upload"></center>
-                                <input type="submit" value="Upload">
-                                </form>
-<!--								<a href="/upload" class="btn btn-primary btn-lg">Get Started</a>-->
-<!--								<a href="#" class="btn btn-white btn-outline btn-lg"></a></p>-->
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</header>
-
-
-
-
-
-
-
-
-
-
-
-	<div class="gototop js-top">
-		<a href="#" class="js-gotop"><i class="icon-arrow-up"></i></a>
-	</div>
-
-	<!-- jQuery -->
-	<script src="static/js/jquery.min.js"></script>
-	<!-- jQuery Easing -->
-	<script src="static/js/jquery.easing.1.3.js"></script>
-	<!-- Bootstrap -->
-	<script src="static/js/bootstrap.min.js"></script>
-	<!-- Waypoints -->
-	<script src="static/js/jquery.waypoints.min.js"></script>
-	<!-- Carousel -->
-	<script src="static/js/owl.carousel.min.js"></script>
-	<!-- countTo -->
-	<script src="static/js/jquery.countTo.js"></script>
-	<!-- Magnific Popup -->
-	<script src="static/js/jquery.magnific-popup.min.js"></script>
-	<script src="static/js/magnific-popup-options.js"></script>
-	<!-- Main -->
-	<script src="static/js/main.js"></script>
-
-	</body>
-</html>
-
+<div class="card">
+  <form action="{{ url_for('load') }}" method="post" enctype="multipart/form-data">
+    <div class="form-row">
+      <div class="field">
+        <label for="file">CSV file</label>
+        <input type="file" id="file" name="file" accept=".csv" aria-label="Upload">
+      </div>
+      <button class="btn" type="submit">Upload</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
