@@ -136,6 +136,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.82: snapshot-frame weather fetch overlaps aggregation compute
   (dates from a cheap raw slice; measured aggregation 0.6-0.9s vs weather
   0.7s); OpenAQ client timeout 90s -> 30s.
+- Level 3.83: ranked multi-city forecast table cached per (mode, horizon)
+  -- warm dataset forecasts measured ~2.0s dominated by recomputing the
+  identical 130-city ranking per POST. Home lookup form preselects Delhi.
 """
 import gzip
 import json
@@ -166,7 +169,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.82"
+LEVEL_VERSION = "3.83"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -397,7 +400,7 @@ def index():
     from forecasting.cities import LOOKUP_CITIES
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
     return render_template("index.html", cities=LOOKUP_CITIES, today_date=today_str,
-                           top_cities=_home_top_cities())
+                           selected_city="Delhi", top_cities=_home_top_cities())
 
 
 @webapp.route("/lookup", methods=["GET", "POST"])
@@ -710,27 +713,36 @@ def forecast():
     cities_table = None
     if mode in ("dataset", "snapshot"):
         try:
-            from forecasting.multi_city import predict_all_cities
-            if mode == "dataset":
-                # Level 3.50: ranked table over all training cities from per-city tails.
-                frames = {}
-                for c in TRAINING_CITIES:
-                    key = f"city_tail:{c}"
-                    if key not in _FORECAST_CACHE:
-                        tail_path = CITIES_TAIL_DIR / f"{c}.csv.gz"
-                        if not tail_path.exists():
-                            raise FileNotFoundError(tail_path)
-                        _FORECAST_CACHE[key] = pd.read_csv(tail_path, parse_dates=["Timestamp"])
-                    frames[c] = _FORECAST_CACHE[key]
+            # Level 3.83: the ranked table depends only on (mode, horizon) --
+            # frames and model files are immutable within a process -- so
+            # cache it instead of recomputing 130-city features per POST
+            # (warm dataset forecasts measured ~2s, dominated by this).
+            table_key = f"cities_table:{mode}:h{horizon}"
+            if table_key in _FORECAST_CACHE:
+                cities_table = _FORECAST_CACHE[table_key]
             else:
-                from forecasting.live_forecast import build_snapshot_frame
-                frames = {}
-                for c in FORECAST_CITIES:
-                    key = f"snapshot_frame:{c}"
-                    if key not in _FORECAST_CACHE:
-                        _FORECAST_CACHE[key] = build_snapshot_frame(c)
-                    frames[c] = _FORECAST_CACHE[key]
-            cities_table = predict_all_cities(frames, pipeline, horizon=horizon)
+                from forecasting.multi_city import predict_all_cities
+                if mode == "dataset":
+                    # Level 3.50: ranked table over all training cities from per-city tails.
+                    frames = {}
+                    for c in TRAINING_CITIES:
+                        key = f"city_tail:{c}"
+                        if key not in _FORECAST_CACHE:
+                            tail_path = CITIES_TAIL_DIR / f"{c}.csv.gz"
+                            if not tail_path.exists():
+                                raise FileNotFoundError(tail_path)
+                            _FORECAST_CACHE[key] = pd.read_csv(tail_path, parse_dates=["Timestamp"])
+                        frames[c] = _FORECAST_CACHE[key]
+                else:
+                    from forecasting.live_forecast import build_snapshot_frame
+                    frames = {}
+                    for c in FORECAST_CITIES:
+                        key = f"snapshot_frame:{c}"
+                        if key not in _FORECAST_CACHE:
+                            _FORECAST_CACHE[key] = build_snapshot_frame(c)
+                        frames[c] = _FORECAST_CACHE[key]
+                cities_table = predict_all_cities(frames, pipeline, horizon=horizon)
+                _FORECAST_CACHE[table_key] = cities_table
         except Exception:
             cities_table = None
     return render_template(

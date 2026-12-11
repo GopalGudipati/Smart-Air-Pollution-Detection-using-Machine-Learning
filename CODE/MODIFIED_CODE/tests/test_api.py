@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.82")
+            self.assertEqual(body["level"], "3.83")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -209,6 +209,28 @@ class TestForecastApi(unittest.TestCase):
         self.assertEqual(body["blend"]["alpha"], 0.5)
         self.assertEqual(body["interval"], {"low": 280.0, "high": 360.0, "note": "fake note"})
         self.assertEqual(body["group"], "asthma")
+
+    def test_ranked_table_cached_per_mode_horizon(self):
+        # Level 3.83: predict_all_cities runs once per (mode, horizon); the
+        # second POST (any city) reuses the cached ranking.
+        for key in [k for k in app_module._FORECAST_CACHE if str(k).startswith("cities_table:")]:
+            app_module._FORECAST_CACHE.pop(key)
+        calls = []
+
+        def fake_predict(frames, pipeline, horizon=24):
+            calls.append(horizon)
+            return []
+
+        with mock.patch.object(app_module, "_run_forecast", return_value=_fake_forecast_result()), \
+             mock.patch("forecasting.multi_city.predict_all_cities", side_effect=fake_predict):
+            r1 = CLIENT.post("/forecast", data={"city": "Delhi", "horizon": "24",
+                                                  "mode": "dataset", "group": "general"})
+            r2 = CLIENT.post("/forecast", data={"city": "Mumbai", "horizon": "24",
+                                                  "mode": "dataset", "group": "general"})
+            r3 = CLIENT.post("/forecast", data={"city": "Delhi", "horizon": "72",
+                                                  "mode": "dataset", "group": "general"})
+        self.assertTrue(all(r.status_code == 200 for r in (r1, r2, r3)))
+        self.assertEqual(calls, [24, 72])
 
     def test_forecast_unavailable_maps_status(self):
         exc = app_module.ForecastUnavailable("Forecast model not found.", status=503)
@@ -675,6 +697,7 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn(b"Highest AQI", resp.data)
         self.assertIn(b"Chittoor", resp.data)  # worst city in committed home_top_cities.json
         self.assertIn(b"chip-aqi", resp.data)
+        self.assertIn(b'value="Delhi" selected', resp.data)  # Level 3.83 preselect
 
     def test_lookup_result_has_severity_meter(self):
         fake = {"city": "Delhi", "date": "2026-01-01", "aqi": 428, "category": "Severe",

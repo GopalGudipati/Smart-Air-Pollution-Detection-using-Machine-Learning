@@ -11,7 +11,7 @@
       <div class="field">
         <label for="city">City</label>
         <select name="city" id="city">
-          {% for c in cities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          {% for c in cities %}<option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
