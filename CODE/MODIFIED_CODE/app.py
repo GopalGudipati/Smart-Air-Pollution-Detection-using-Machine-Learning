@@ -23,6 +23,8 @@ What was fixed vs. the original TK123941 code:
   live CAMS origins remain interval-free (model-on-model uncertainty would mislead).
 - Level 3.43: dead legacy `index.html` nav links fixed (4 templates), friendly 404
   handler (JSON for /api/*), and a 204 favicon route.
+- Level 3.44: 16 MB upload cap (MAX_CONTENT_LENGTH) with a friendly 413 handler,
+  bounding upload memory on the 512 MB worker.
 """
 import json
 import os
@@ -59,10 +61,14 @@ webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax"
                      # Level 3.40: Secure flag on HTTPS deployments (render.yaml sets
                      # FLASK_SECURE_COOKIES=1); local http dev keeps working unset.
                      SESSION_COOKIE_SECURE=os.environ.get("FLASK_SECURE_COOKIES", "0") == "1")
+# Level 3.44: bound upload memory on the 512 MB worker (largest legit dataset
+# ~4 MB; 16 MB leaves headroom while preventing OOM-via-upload). Oversize
+# requests get the friendly 413 handler below instead of a bare error page.
+webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.43"
+LEVEL_VERSION = "3.44"
 
 
 def _load_cached_model(path):
@@ -171,6 +177,16 @@ def _security_headers(response):
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+
+@webapp.errorhandler(413)
+def _too_large(exc):
+    """Level 3.44: friendly rejection for oversize uploads (see MAX_CONTENT_LENGTH)."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Upload too large (maximum 16 MB)."}), 413
+    return render_template("load.html",
+                           msg="File too large: maximum upload size is 16 MB. "
+                               "Please upload a smaller CSV file."), 413
 
 
 @webapp.route("/favicon.ico")

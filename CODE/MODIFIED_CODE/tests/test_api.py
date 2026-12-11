@@ -40,7 +40,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.43")
+            self.assertEqual(body["level"], "3.44")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -359,6 +359,17 @@ class TestSessionIsolation(unittest.TestCase):
             app_module._SESSION_STATES.pop(token, None)
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"Predicted AQI Category: Severe", resp.data)
+
+
+class TestUploadLimits(unittest.TestCase):
+    """Level 3.44: oversize uploads are rejected with a friendly 413 (worker memory bound)."""
+
+    def test_oversize_upload_rejected_413(self):
+        big = io.BytesIO(b"x" * (17 * 1024 * 1024))
+        resp = CLIENT.post("/load", data={"file": (big, "big.csv")},
+                           content_type="multipart/form-data")
+        self.assertEqual(resp.status_code, 413)
+        self.assertIn(b"File too large: maximum upload size is 16 MB", resp.data)
 
 
 class TestRouteSweep(unittest.TestCase):
