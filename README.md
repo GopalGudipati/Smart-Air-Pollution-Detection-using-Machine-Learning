@@ -39,6 +39,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.30 — All-city station data** | Station-level OpenAQ preserved for all 10 cities (142 locations; `/live` station cards everywhere; ≥24h ranking fix) + pooled multi-city prospective Level-1 check: candidate loses again (0.683/0.541 vs shipped 0.720/0.595, n=1,761) → shipped kept. | `forecasting/station_ingest.py`, `forecasting/level1_prospective_evaluation.py`, `data/station_*.json`, `notebooks/19_all_city_stations.ipynb`, `README_LEVEL330.md` |
 | **3.31 — OpenAQ-mode intervals** | 80% intervals now also for OpenAQ origins (all horizons, same caveat pattern); intervals cover all measured origins, live CAMS deliberately excluded; submission docs regenerated to 3.31. | `app.py`, `tests/test_api.py`, `notebooks/20_openaq_intervals.ipynb`, `README_LEVEL331.md` |
 | **3.32 — Docker build CI** | New GitHub Actions workflow builds the production image on every push/PR and smoke-tests `/healthz` + a real forecast call in-container (locally verified end-to-end: 365.7 in-container) so deploy breakage fails CI first. | `.github/workflows/docker.yml`, `README_LEVEL332.md` |
+| **3.33 — Station-history accumulation** | Every station ingest now archives the previous segment (`data/station_archive/`, seeded for all 10 cities) and `load_station_history()` serves deduped multi-segment history — the prerequisite for any future station-level forecaster (not trained yet, 14 days is too short). | `forecasting/station_ingest.py`, `data/station_archive/`, `notebooks/21_station_accumulation.ipynb`, `README_LEVEL333.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -88,6 +89,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions · 17 Level-1 prospective · 18 snapshot intervals · 19 all-city stations · 20 OpenAQ intervals
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions · 17 Level-1 prospective · 18 snapshot intervals · 19 all-city stations · 20 OpenAQ intervals · 21 station accumulation
     templates/  static/  models/  models_forecast/  data/
 ```

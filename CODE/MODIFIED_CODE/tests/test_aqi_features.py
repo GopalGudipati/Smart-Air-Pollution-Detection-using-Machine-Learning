@@ -2,7 +2,9 @@
 
 Run from MODIFIED_CODE/:  python -m unittest tests.test_aqi_features -v
 """
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,7 +13,12 @@ from aqi import compute_aqi, sub_index
 from forecasting.features import add_forecast_features, time_split_forecast
 from forecasting.live import svg_line_chart
 from forecasting.live_forecast import snapshot_city_hourly_aqi, snapshot_daily_city_pollutants
-from forecasting.station_ingest import aggregate_station_hourly, analyse_station_hourly
+from forecasting.station_ingest import (
+    aggregate_station_hourly,
+    analyse_station_hourly,
+    archive_previous_station_file,
+    load_station_history,
+)
 
 
 class TestNAQI(unittest.TestCase):
@@ -142,6 +149,42 @@ class TestStationAggregate(unittest.TestCase):
         analysis = analyse_station_hourly(hourly, "Delhi")
         top = analysis["top_stations_by_pm25"]
         self.assertEqual([r["location_name"] for r in top], ["F"])
+
+    def test_archive_previous_and_load_history(self):
+        # Level 3.33: archiving copies the current segment by its end date (idempotent
+        # on re-run), and the history loader deduplicates overlaps keeping the
+        # current file's value.
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp)
+            current = data_dir / "station_hourly_Delhi.csv.gz"
+            pd.DataFrame({
+                "Timestamp": ["2026-12-10 00:00:00", "2026-12-11 00:00:00"],
+                "city": ["Delhi", "Delhi"], "location_id": [1, 1],
+                "location_name": ["L1", "L1"], "parameter": ["PM2.5", "PM2.5"],
+                "value_ugm3": [100.0, 110.0],
+            }).to_csv(current, index=False, compression="gzip")
+            dest = archive_previous_station_file("Delhi", data_dir=data_dir)
+            self.assertEqual(dest.name, "station_hourly_Delhi_2026-12-11.csv.gz")
+            self.assertTrue(dest.exists())
+            dest_bytes = dest.read_bytes()
+            # Mutating the current file then re-archiving must NOT overwrite the archive.
+            pd.DataFrame({
+                "Timestamp": ["2026-12-11 00:00:00"], "city": ["Delhi"], "location_id": [1],
+                "location_name": ["L1"], "parameter": ["PM2.5"], "value_ugm3": [999.0],
+            }).to_csv(current, index=False, compression="gzip")
+            self.assertEqual(archive_previous_station_file("Delhi", data_dir=data_dir), dest)
+            self.assertEqual(dest.read_bytes(), dest_bytes)
+            # History: archive (100.0 @12-10) + current (999.0 @12-11) + archived 110.0 @12-11
+            # dedupes to the current file's 999.0.
+            history = load_station_history("Delhi", data_dir=data_dir)
+            self.assertEqual(len(history), 2)
+            by_ts = {str(t): v for t, v in zip(history["Timestamp"], history["value_ugm3"])}
+            self.assertEqual(by_ts["2026-12-11 00:00:00"], 999.0)
+            # Unknown city -> empty frame with the long-format columns, no exception.
+            empty = load_station_history("Nowhere", data_dir=data_dir)
+            self.assertEqual(len(empty), 0)
+            self.assertIn("value_ugm3", empty.columns)
+            self.assertIsNone(archive_previous_station_file("Nowhere", data_dir=data_dir))
 
 
 if __name__ == "__main__":

@@ -11,9 +11,17 @@ Writes data/station_hourly_{city}.csv.gz (long: Timestamp, city, location_id,
 location_name, parameter, value_ugm3) and data/station_analysis_{city}.json.
 14 days is far too short to train station-level forecast models -- this level
 is descriptive (hotspot ranking + spread), honestly labelled as such.
+
+Level 3.33 accumulation: before overwriting, the previous station file is archived
+to data/station_archive/station_hourly_{city}_{segment-end-date}.csv.gz (skipped if
+that segment is already archived), and load_station_history() concatenates archive +
+current segment deduplicated by (Timestamp, location_id, parameter) -- current file
+wins overlaps. History only becomes trainable after many weekly cycles; no station
+forecaster is trained yet.
 """
 import argparse
 import json
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -83,6 +91,49 @@ def analyse_station_hourly(station_hourly, city):
     }
 
 
+def archive_previous_station_file(city, data_dir=DATA_DIR):
+    """Copy the current station file into data/station_archive/ before it is overwritten.
+
+    The archive name carries the segment's last timestamp date, e.g.
+    station_hourly_Delhi_2026-12-11.csv.gz. If that segment is already archived
+    (re-run within the same window) the existing archive is returned untouched.
+    Returns the archive path, or None when there is no current file to archive.
+    """
+    current = Path(data_dir) / f"station_hourly_{city}.csv.gz"
+    if not current.exists():
+        return None
+    stamps = pd.read_csv(current, usecols=["Timestamp"], parse_dates=["Timestamp"])["Timestamp"]
+    end_date = stamps.max().date().isoformat()
+    archive_dir = Path(data_dir) / "station_archive"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    dest = archive_dir / f"station_hourly_{city}_{end_date}.csv.gz"
+    if not dest.exists():
+        shutil.copyfile(current, dest)
+    return dest
+
+
+def load_station_history(city, data_dir=DATA_DIR):
+    """All accumulated long-format station rows for a city (archive segments + current).
+
+    Deduplicated by (Timestamp, location_id, parameter) keeping the most recently
+    archived/current value on overlaps (weekly windows overlap by design), sorted by
+    location and time. Returns an empty frame with the long-format columns when the
+    city has no station files yet.
+    """
+    data_dir = Path(data_dir)
+    paths = sorted(data_dir.glob(f"station_archive/station_hourly_{city}_*.csv.gz"))
+    current = data_dir / f"station_hourly_{city}.csv.gz"
+    if current.exists():
+        paths = paths + [current]
+    columns = ["Timestamp", "city", "location_id", "location_name", "parameter", "value_ugm3"]
+    if not paths:
+        return pd.DataFrame(columns=columns)
+    history = pd.concat([pd.read_csv(p, parse_dates=["Timestamp"]) for p in paths], ignore_index=True)
+    history = (history.drop_duplicates(subset=["Timestamp", "location_id", "parameter"], keep="last")
+               .sort_values(["location_id", "Timestamp"]).reset_index(drop=True))
+    return history[columns] if all(c in history.columns for c in columns) else history
+
+
 def fetch_station_long(city, days=14, max_locations=30):
     locations = fetch_city_locations(city, pages=2)
     if locations.empty:
@@ -135,6 +186,9 @@ def main():
     hourly = aggregate_station_hourly(long_df)
     analysis = analyse_station_hourly(hourly, args.city)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    archived = archive_previous_station_file(args.city)
+    if archived is not None:
+        print(f"Archived previous segment -> {archived}")
     long_path = DATA_DIR / f"station_hourly_{args.city}.csv.gz"
     long_df.to_csv(long_path, index=False, compression="gzip")
     analysis_path = DATA_DIR / f"station_analysis_{args.city}.json"
