@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  Weekly Level-3.10 update cycle: ingest fresh OpenAQ measurements, retrain the
-  extended models (all horizons), re-evaluate the frozen 0.5 blend, and
-  optionally commit + push the refreshed artifacts.
+  Weekly Level-3.10 update cycle: ingest fresh OpenAQ measurements (city segments +
+  station-level history), retrain the extended models (all horizons), re-evaluate
+  the frozen 0.5 blend, and optionally commit + push the refreshed artifacts.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\weekly_update.ps1
@@ -15,13 +15,18 @@
   Each run replaces data/hourly_openaq_extended.csv.gz with the latest 14-day
   windows; rename previous outputs (hourly_openaq_YYYY-WW.csv.gz) to accumulate
   a long measured history for future retrains.
+  Station step (skip with -SkipStations): re-ingests per-location series for all
+  cities (or the -Cities subset); station_ingest archives the previous segment
+  first (data/station_archive/, Level 3.33). Per-city failures are warnings and
+  never block the retrain/push steps. Adds ~30-40 min of paced OpenAQ calls.
   NOTE: /forecast OpenAQ-mode and this script share the free-tier budget
   (60 req/min, 2000/hour per key) -- all OpenAQ calls in this codebase are paced.
 #>
 param(
     [string[]]$Cities = @(),
     [switch]$Push,
-    [switch]$SkipIngest
+    [switch]$SkipIngest,
+    [switch]$SkipStations
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,6 +68,27 @@ if (-not $SkipIngest) {
         Invoke-Step "Ingest OpenAQ ($($Cities -join ', '))" @("-m", "forecasting.ingest_openaq", "--cities") + $Cities
     } else {
         Invoke-Step "Ingest OpenAQ (all cities)" @("-m", "forecasting.ingest_openaq")
+    }
+}
+
+# Station-level refresh (Level 3.34): re-ingest per-location series so the archived
+# history keeps accumulating toward a future station forecaster (station_ingest
+# archives the previous segment before overwriting). Per-city failures warn and
+# continue -- one city's outage must not block the model refresh below.
+if (-not $SkipStations) {
+    Write-Host "`n=== Station ingest (all cities, accumulates history) ===" -ForegroundColor Cyan
+    $stationCities = @("Delhi", "Mumbai", "Bengaluru", "Hyderabad", "Chennai", "Kolkata", "Pune", "Ahmedabad", "Lucknow", "Patna")
+    if ($Cities.Count -gt 0) { $stationCities = $Cities }
+    $stationFailures = @()
+    foreach ($cityName in $stationCities) {
+        & $Python -m forecasting.station_ingest --city $cityName
+        if ($LASTEXITCODE -ne 0) {
+            $stationFailures += $cityName
+            Write-Host "WARNING: station ingest failed for ${cityName} (exit $LASTEXITCODE, continuing)" -ForegroundColor Yellow
+        }
+    }
+    if ($stationFailures.Count -gt 0) {
+        Write-Host "Station ingest failures: $($stationFailures -join ', ')" -ForegroundColor Yellow
     }
 }
 Invoke-Step "Retrain extended models (all horizons)" @("-m", "forecasting.retrain_extended")
