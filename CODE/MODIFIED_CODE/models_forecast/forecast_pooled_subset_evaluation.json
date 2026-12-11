@@ -1,0 +1,34 @@
+{
+  "by_horizon": {
+    "1": {
+      "pooled_subset_rmse": 17.30633543954378,
+      "pooled_subset_r2": 0.9610252907639889,
+      "shipped_rmse": 17.164901823232157,
+      "ratio": 1.008239698529484,
+      "test_rows": 121241
+    },
+    "24": {
+      "pooled_subset_rmse": 39.22142625158171,
+      "pooled_subset_r2": 0.7999199593516242,
+      "shipped_rmse": 38.333157291926014,
+      "ratio": 1.0231723401464452,
+      "test_rows": 121014
+    },
+    "72": {
+      "pooled_subset_rmse": 48.06565096880133,
+      "pooled_subset_r2": 0.699854027469387,
+      "shipped_rmse": 46.16527802117506,
+      "ratio": 1.0411645511320131,
+      "test_rows": 120544
+    },
+    "168": {
+      "pooled_subset_rmse": 51.71630765471916,
+      "pooled_subset_r2": 0.6535728456539904,
+      "shipped_rmse": 50.07674801729624,
+      "ratio": 1.0327409367089218,
+      "test_rows": 119584
+    }
+  },
+  "verdict": "pooled_as_canonical",
+  "rule": "pooled-as-canonical iff +24h ratio<=1.05 and all ratios<=1.10 (fixed before running)."
+}

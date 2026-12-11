@@ -37,6 +37,27 @@ class TestCityBlindInvariance(unittest.TestCase):
         np.testing.assert_array_equal(results["Delhi"][1], results["Agartala"][1])
         np.testing.assert_array_equal(results["Delhi"][1], results["Atlantis"][1])
 
+    def test_forecast_pipeline_city_invariant(self):
+        # Level 3.50: pooled forecast pipeline (numeric-only) must ignore City entirely.
+        from forecasting.features import FEATURES as FC_FEATURES
+        from forecasting.features import add_forecast_features
+        from forecasting.train_forecast_allcities import build_pooled_pipeline
+
+        hourly = pd.read_csv(BASE / "data" / "hourly_city_aqi_weather.csv.gz",
+                             parse_dates=["Timestamp"], nrows=20000)
+        featured = add_forecast_features(hourly, horizon=24)
+        usable = featured[featured["AQI_target"].notna()].head(4000)
+        model = build_pooled_pipeline()
+        model.fit(usable[FC_FEATURES], usable["AQI_target"])
+        probe = usable.iloc[[3000]].copy()
+        preds = {}
+        for city in ("Delhi", "Agartala", "Atlantis"):
+            row = probe.copy()
+            row["City"] = city
+            preds[city] = float(np.asarray(model.predict(row[FC_FEATURES])).ravel()[0])
+        self.assertEqual(preds["Delhi"], preds["Agartala"])
+        self.assertEqual(preds["Delhi"], preds["Atlantis"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,7 +57,9 @@ def _complete_hourly_grid(frame):
 # ------------------------------------------------------------------ snapshot
 def snapshot_city_hourly_aqi(snapshot_df, city):
     """City-hour median measured AQI from the 15-min CPCB snapshot."""
-    sub = snapshot_df[snapshot_df["City"] == city].copy()
+    actual = next((c for c in snapshot_df["City"].dropna().unique()
+                   if str(c).strip() == str(city).strip()), city)
+    sub = snapshot_df[snapshot_df["City"] == actual].copy()
     if sub.empty:
         return sub
     sub["AQI_row"] = _aqi_from_pollutant_rows(
@@ -73,15 +75,51 @@ def snapshot_city_hourly_aqi(snapshot_df, city):
     return hourly[["City", "Timestamp", "AQI", "stations_reporting"]]
 
 
+def snapshot_weather_hourly(snapshot_df, city):
+    """Hourly medians of the snapshot's own meteorology (Level 3.50, no coords needed).
+
+    Normalised snapshot columns carry station instruments: temp_c/humidity_pct/
+    wind_direction_deg as-is, WS renamed wind_speed_kph but still in m/s (x3.6 -> km/h),
+    RF renamed rainfall_mm (= precipitation_mm), BP renamed pressure_mmhg (x1.33322 -> hPa).
+    """
+    actual = next((c for c in snapshot_df["City"].dropna().unique()
+                   if str(c).strip() == str(city).strip()), city)
+    sub = snapshot_df[snapshot_df["City"] == actual].copy()
+    if sub.empty:
+        return sub
+    sub["Hour"] = sub["Timestamp"].dt.floor("h").dt.tz_localize(None)
+    hourly = sub.groupby("Hour", as_index=False).median(numeric_only=True).rename(columns={"Hour": "Timestamp"})
+
+    def _col(name, scale=1.0):
+        return hourly[name] * scale if name in hourly.columns else np.nan
+
+    out = pd.DataFrame({
+        "City": city, "Timestamp": hourly["Timestamp"],
+        "temp_c": _col("temp_c"), "humidity_pct": _col("humidity_pct"),
+        "wind_speed_kph": _col("wind_speed_kph", 3.6),
+        "wind_direction_deg": _col("wind_direction_deg"),
+        "pressure_hpa": _col("pressure_mmhg", 1.33322),
+        "precipitation_mm": _col("rainfall_mm"),
+    })
+    return out.sort_values("Timestamp").reset_index(drop=True)
+
+
 def build_snapshot_frame(city, snapshot_df=None):
-    """Measured snapshot week + ERA5 weather, ready for add_forecast_features."""
+    """Measured snapshot week + weather, ready for add_forecast_features.
+
+    Coordinate cities keep the ERA5 weather merge (unchanged behaviour); other
+    snapshot cities fall back to the snapshot's own measured meteorology (3.50).
+    """
     if snapshot_df is None:
         snapshot_df = live_mod.load_snapshot()
     hourly = snapshot_city_hourly_aqi(snapshot_df, city)
     if hourly.empty:
         return hourly
-    weather = fetch_weather_city(city, hourly["Timestamp"].min().date().isoformat(),
-                                 hourly["Timestamp"].max().date().isoformat())
+    if city in CITY_COORDS:
+        weather = fetch_weather_city(city, hourly["Timestamp"].min().date().isoformat(),
+                                     hourly["Timestamp"].max().date().isoformat())
+    else:
+        weather = snapshot_weather_hourly(snapshot_df, city)
     merged = hourly.merge(weather, on=["City", "Timestamp"], how="left")
     return _complete_hourly_grid(merged.sort_values("Timestamp"))
 

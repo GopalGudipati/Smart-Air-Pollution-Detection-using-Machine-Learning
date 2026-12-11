@@ -30,6 +30,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.48: served Level-1 detector is now city-blind (no City feature;
   model.joblib replaced after beating the city-aware model on both evaluations),
   so detection works for every city; prediction form lists all lookup cities.
+- Level 3.50: pooled city-blind forecasters trained on 130 deep-history cities
+  (dataset mode via per-city tails; snapshot mode for all 283 snapshot cities via
+  snapshot-met weather); forecast city validation is now mode-aware.
 """
 import json
 import os
@@ -54,6 +57,7 @@ DEFAULT_MODEL = MODEL_DIR / "model.joblib"
 METRICS_FILE = MODEL_DIR / "metrics.json"
 FORECAST_MODEL_DIR = BASE_DIR / "models_forecast"
 HOURLY_DATA = DATA_DIR / "hourly_city_aqi_weather.csv.gz"
+CITIES_TAIL_DIR = DATA_DIR / "cities_tail"  # Level 3.50: per-training-city serving tails
 _FORECAST_CACHE = {}
 
 webapp = Flask(__name__)
@@ -73,7 +77,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.48"
+LEVEL_VERSION = "3.50"
 
 
 def _load_cached_model(path):
@@ -430,14 +434,29 @@ def _run_forecast(city, mode, horizon, group="general"):
                 _FORECAST_CACHE[cache_key] = (time.monotonic(), build_openaq_frame(city))
             city_rows = _FORECAST_CACHE[cache_key][1]
         else:
-            if "hourly" not in _FORECAST_CACHE:
-                # float32/category dtypes: halves cached-dataset RAM (512MB free-tier survival)
-                _hourly_dtypes = {"City": "category",
-                                  **{c: "float32" for c in ["AQI", "stations_reporting", "temp_c", "humidity_pct",
-                                                            "wind_speed_kph", "wind_direction_deg", "pressure_hpa",
-                                                            "precipitation_mm"]}}
-                _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"], dtype=_hourly_dtypes)
-            city_rows = _FORECAST_CACHE["hourly"][_FORECAST_CACHE["hourly"]["City"] == city]
+            # Level 3.50: dataset origins come from per-city trailing files for the
+            # pooled training cities (memory-safe); the legacy 10-city file is the
+            # fallback if a tail is missing.
+            tail_path = CITIES_TAIL_DIR / f"{city}.csv.gz"
+            if tail_path.exists():
+                cache_key = f"city_tail:{city}"
+                if cache_key not in _FORECAST_CACHE:
+                    _FORECAST_CACHE[cache_key] = pd.read_csv(tail_path, parse_dates=["Timestamp"])
+                city_rows = _FORECAST_CACHE[cache_key]
+            else:
+                from forecasting.cities import FORECAST_CITIES
+                if city not in FORECAST_CITIES:
+                    raise ForecastUnavailable(
+                        f"No dataset history for {city} (dataset mode covers the training cities).",
+                        status=404)
+                if "hourly" not in _FORECAST_CACHE:
+                    # float32/category dtypes: halves cached-dataset RAM (512MB free-tier survival)
+                    _hourly_dtypes = {"City": "category",
+                                      **{c: "float32" for c in ["AQI", "stations_reporting", "temp_c", "humidity_pct",
+                                                                "wind_speed_kph", "wind_direction_deg", "pressure_hpa",
+                                                                "precipitation_mm"]}}
+                    _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"], dtype=_hourly_dtypes)
+                city_rows = _FORECAST_CACHE["hourly"][_FORECAST_CACHE["hourly"]["City"] == city]
     except Exception as exc:
         raise ForecastUnavailable(
             f"{mode} data could not be built ({exc}). Try snapshot mode.", status=502) from exc
@@ -529,10 +548,10 @@ def forecast():
     The origin/target times and mode note are shown on the page.
     Computation lives in _run_forecast() (shared with GET /api/v1/forecast, Level 3.24).
     """
-    from forecasting.cities import FORECAST_CITIES
+    from forecasting.cities import FORECAST_CITIES, LOOKUP_CITIES, SNAPSHOT_CITIES, TRAINING_CITIES
 
     if request.method != "POST":
-        return render_template("forecast.html", cities=FORECAST_CITIES,
+        return render_template("forecast.html", cities=LOOKUP_CITIES,
                                selected_city="Delhi", horizon=24, selected_mode="dataset",
                                selected_group="general", mode_note=FORECAST_MODE_NOTES["dataset"])
     city = request.form.get("city", "Delhi")
@@ -546,14 +565,17 @@ def forecast():
         horizon = int(request.form.get("horizon", 24))
     except ValueError:
         horizon = 24
-    if horizon not in FORECAST_HORIZONS or city not in FORECAST_CITIES:
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+    # Level 3.50: city validity is mode-aware (dataset = training cities,
+    # snapshot = all snapshot cities, live/openaq = coordinate cities).
+    allowed_cities = {"dataset": TRAINING_CITIES, "snapshot": SNAPSHOT_CITIES}.get(mode, FORECAST_CITIES)
+    if horizon not in FORECAST_HORIZONS or city not in allowed_cities:
+        return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
                                horizon=horizon, selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode],
                                msg="Please choose a listed city and horizon.")
     try:
         result = _run_forecast(city, mode, horizon, group)
     except ForecastUnavailable as exc:
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+        return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
                                horizon=horizon, selected_mode=mode,
                                mode_note=FORECAST_MODE_NOTES[mode], msg=str(exc))
     city_rows = result["city_rows"]
@@ -597,8 +619,16 @@ def forecast():
         try:
             from forecasting.multi_city import predict_all_cities
             if mode == "dataset":
-                hourly_all = _FORECAST_CACHE["hourly"]
-                frames = {c: hourly_all[hourly_all["City"] == c] for c in FORECAST_CITIES}
+                # Level 3.50: ranked table over all training cities from per-city tails.
+                frames = {}
+                for c in TRAINING_CITIES:
+                    key = f"city_tail:{c}"
+                    if key not in _FORECAST_CACHE:
+                        tail_path = CITIES_TAIL_DIR / f"{c}.csv.gz"
+                        if not tail_path.exists():
+                            raise FileNotFoundError(tail_path)
+                        _FORECAST_CACHE[key] = pd.read_csv(tail_path, parse_dates=["Timestamp"])
+                    frames[c] = _FORECAST_CACHE[key]
             else:
                 from forecasting.live_forecast import build_snapshot_frame
                 frames = {}
@@ -611,7 +641,7 @@ def forecast():
         except Exception:
             cities_table = None
     return render_template(
-        "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
+        "forecast.html", cities=LOOKUP_CITIES, selected_city=city, horizon=horizon,
         selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
         interval=interval, interval_note=interval_note,
         cities_table=cities_table, selected_group=group,
@@ -710,12 +740,13 @@ def api_cities():
     """Level 3.23: the 10 forecast cities with coordinates (for maps/clients).
     Level 3.47: also snapshot_cities (283 CPCB-snapshot cities) and lookup_cities (their
     union -- every city /api/v1/lookup accepts)."""
-    from forecasting.cities import CITY_COORDS, LOOKUP_CITIES, SNAPSHOT_CITIES
+    from forecasting.cities import CITY_COORDS, LOOKUP_CITIES, SNAPSHOT_CITIES, TRAINING_CITIES
     return jsonify({
         "cities": list(CITY_COORDS.keys()),
         "coordinates": {city: {"lat": lat, "lon": lon} for city, (lat, lon) in CITY_COORDS.items()},
         "snapshot_cities": SNAPSHOT_CITIES,
         "lookup_cities": LOOKUP_CITIES,
+        "training_cities": TRAINING_CITIES,
     })
 
 
@@ -809,7 +840,8 @@ def api_forecast():
     """Level 3.24: JSON twin of /forecast (same _run_forecast computation).
 
     GET /api/v1/forecast?city=Delhi&horizon=24&mode=dataset&group=general
-      city    one of GET /api/v1/cities (default Delhi)
+      city    mode-dependent (Level 3.50): dataset = training cities (130),
+              snapshot = all 283 snapshot cities, live/openaq = 10 coordinate cities
       horizon 1 | 24 | 72 | 168 hours (default 24)
       mode    dataset (default) | snapshot | live | openaq -- see mode_note in the response
       group   general | asthma | heart | elderly | children (advisory personalisation)
@@ -820,7 +852,7 @@ def api_forecast():
     Live mode has no interval (CAMS model-on-model uncertainty).
     The CSV export remains an HTML-form-only feature of /forecast.
     """
-    from forecasting.cities import FORECAST_CITIES
+    from forecasting.cities import FORECAST_CITIES, SNAPSHOT_CITIES, TRAINING_CITIES
 
     city = request.args.get("city", "Delhi")
     mode = request.args.get("mode", "dataset")
@@ -830,8 +862,12 @@ def api_forecast():
     except ValueError:
         horizon = None
     invalid = {}
-    if city not in FORECAST_CITIES:
-        invalid["city"] = f"choose one of {FORECAST_CITIES}"
+    # Level 3.50: mode-aware city validity (dataset=training, snapshot=all snapshot,
+    # live/openaq=coordinate cities). Invalid mode falls back to the coordinate set
+    # for the city hint; the mode error itself is reported separately below.
+    mode_cities = {"dataset": TRAINING_CITIES, "snapshot": SNAPSHOT_CITIES}.get(mode, FORECAST_CITIES)
+    if city not in mode_cities:
+        invalid["city"] = f"for mode={mode} choose one of the {len(mode_cities)} allowed cities (see /api/v1/cities)"
     if horizon not in FORECAST_HORIZONS:
         invalid["horizon"] = "choose one of 1, 24, 72, 168"
     if mode not in FORECAST_MODE_NOTES:

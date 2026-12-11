@@ -12,7 +12,11 @@ import pandas as pd
 from aqi import compute_aqi, sub_index
 from forecasting.features import add_forecast_features, time_split_forecast
 from forecasting.live import svg_line_chart
-from forecasting.live_forecast import snapshot_city_hourly_aqi, snapshot_daily_city_pollutants
+from forecasting.live_forecast import (
+    snapshot_city_hourly_aqi,
+    snapshot_daily_city_pollutants,
+    snapshot_weather_hourly,
+)
 from forecasting.station_ingest import (
     aggregate_station_hourly,
     analyse_station_hourly,
@@ -160,6 +164,24 @@ class TestStationAggregate(unittest.TestCase):
         analysis = analyse_station_hourly(hourly, "Delhi")
         top = analysis["top_stations_by_pm25"]
         self.assertEqual([r["location_name"] for r in top], ["F"])
+
+    def test_snapshot_weather_hourly_conversions_and_strip_match(self):
+        # Level 3.50: snapshot-own weather (no coordinates) with unit conversions:
+        # WS stored m/s under wind_speed_kph name (-> km/h x3.6), BP mmHg -> hPa x1.33322,
+        # RF rainfall_mm -> precipitation_mm; trailing-space city names match stripped.
+        ts = pd.Timestamp("2025-12-28 10:00", tz="Asia/Kolkata")
+        df = pd.DataFrame({
+            "City": ["Kurukshetra ", "Kurukshetra "], "Timestamp": [ts, ts + pd.Timedelta(hours=1)],
+            "temp_c": [20.0, 22.0], "humidity_pct": [60.0, 55.0],
+            "wind_speed_kph": [5.0, 5.0], "wind_direction_deg": [180.0, 190.0],
+            "rainfall_mm": [0.0, 2.0], "pressure_mmhg": [750.0, 750.0],
+        })
+        hourly = snapshot_weather_hourly(df, "Kurukshetra")
+        self.assertEqual(len(hourly), 2)
+        self.assertAlmostEqual(float(hourly.iloc[0]["wind_speed_kph"]), 18.0)   # 5 m/s -> 18 km/h
+        self.assertAlmostEqual(float(hourly.iloc[0]["pressure_hpa"]), 999.915, places=2)
+        self.assertEqual(float(hourly.iloc[1]["precipitation_mm"]), 2.0)
+        self.assertTrue((hourly["City"] == "Kurukshetra").all())
 
     def test_archive_previous_and_load_history(self):
         # Level 3.33: archiving copies the current segment by its end date (idempotent

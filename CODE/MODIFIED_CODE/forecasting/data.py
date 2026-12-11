@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from forecasting.cities import CITY_COORDS, FORECAST_CITIES
+from forecasting.cities import COORDS_ALL, FORECAST_CITIES
 
 CPCB_URL = "https://raw.githubusercontent.com/Vonter/india-cpcb-aqi/main/data/cpcb-aqi.csv.gz"
 HOUR_COLUMNS = [f"{h:02d}:00:00" for h in range(24)]
@@ -74,7 +74,7 @@ def build_city_hourly(raw_gz: Path, cities=FORECAST_CITIES):
 
 def fetch_weather_city(city, start_date, end_date, retries=2):
     """Fetch one year-range of hourly ERA5 weather for a city (per-year calls are robust)."""
-    lat, lon = CITY_COORDS[city]
+    lat, lon = COORDS_ALL[city]
     params = {
         "latitude": lat, "longitude": lon,
         "start_date": start_date, "end_date": end_date,

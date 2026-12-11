@@ -1,0 +1,111 @@
+{
+  "by_horizon": {
+    "1": {
+      "time_split": {
+        "cutoff": "2022-08-07 18:24:00",
+        "train_rows": 3788810,
+        "test_rows": 1447129,
+        "city_blind": {
+          "rmse": 28.324481247809103,
+          "r2": 0.8936314964120142
+        },
+        "shipped_10city": {
+          "rmse": 17.164901823232157,
+          "r2": 0.961659718508654
+        }
+      },
+      "ext_origins": 5280494,
+      "quantile_files": {
+        "q10": "forecast_model_h1_q10_pooled_extended.joblib",
+        "q90": "forecast_model_h1_q90_pooled_extended.joblib"
+      }
+    },
+    "24": {
+      "time_split": {
+        "cutoff": "2022-08-07 18:24:00",
+        "train_rows": 3786427,
+        "test_rows": 1444521,
+        "city_blind": {
+          "rmse": 50.34104296072956,
+          "r2": 0.664245023969339
+        },
+        "shipped_10city": {
+          "rmse": 38.333157291926014,
+          "r2": 0.8088799789255305
+        }
+      },
+      "ext_origins": 5274983,
+      "quantile_files": {
+        "q10": "forecast_model_h24_q10_pooled_extended.joblib",
+        "q90": "forecast_model_h24_q90_pooled_extended.joblib"
+      },
+      "snapshot_week_origins": 1450,
+      "snapshot_week_pooled_extended": {
+        "rmse": 42.929453252810994,
+        "r2": 0.8009164354265672
+      },
+      "snapshot_week_shipped_extended": {
+        "rmse": 39.23104651841466,
+        "r2": 0.8337412617570867
+      },
+      "snapshot_week_shipped_base": {
+        "rmse": 60.53280632458041,
+        "r2": 0.604172183826082
+      }
+    },
+    "72": {
+      "time_split": {
+        "cutoff": "2022-08-07 18:24:00",
+        "train_rows": 3781633,
+        "test_rows": 1439210,
+        "city_blind": {
+          "rmse": 57.136272309188676,
+          "r2": 0.5681117725521883
+        },
+        "shipped_10city": {
+          "rmse": 46.16527802117506,
+          "r2": 0.723118605267092
+        }
+      },
+      "ext_origins": 5263855,
+      "quantile_files": {
+        "q10": "forecast_model_h72_q10_pooled_extended.joblib",
+        "q90": "forecast_model_h72_q90_pooled_extended.joblib"
+      }
+    },
+    "168": {
+      "time_split": {
+        "cutoff": "2022-08-07 18:24:00",
+        "train_rows": 3772329,
+        "test_rows": 1428381,
+        "city_blind": {
+          "rmse": 60.741864716773456,
+          "r2": 0.5132685366407538
+        },
+        "shipped_10city": {
+          "rmse": 50.07674801729624,
+          "r2": 0.6751901867595634
+        }
+      },
+      "ext_origins": 5242244,
+      "quantile_files": {
+        "q10": "forecast_model_h168_q10_pooled_extended.joblib",
+        "q90": "forecast_model_h168_q90_pooled_extended.joblib"
+      }
+    }
+  },
+  "base_grid": {
+    "rows": 5906122,
+    "cities": 130,
+    "range": [
+      "2017-01-01 00:00:00",
+      "2023-12-31 23:00:00"
+    ]
+  },
+  "ext_grid_rows": 8170057,
+  "snapshot_week": [
+    "2025-12-25 05:00:00",
+    "2026-01-01 05:00:00"
+  ],
+  "note": "Pooled city-blind models (numeric features only) staged as *_pooled*.joblib; deployment (backup + rename to canonical) is a separate explicit step. Time-split metrics are pooled-130-city test rows vs shipped 10-city city-aware metrics (different pools -- see README_LEVEL350). Snapshot-week ext metrics are in-sample for both ext variants."
+}

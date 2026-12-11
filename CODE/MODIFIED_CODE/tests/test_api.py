@@ -15,6 +15,7 @@ import pandas as pd
 from flask import session as flask_session
 
 import app as app_module
+from forecasting.cities import SNAPSHOT_CITIES, TRAINING_CITIES
 
 CLIENT = app_module.webapp.test_client()
 
@@ -40,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.48")
+            self.assertEqual(body["level"], "3.50")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -67,6 +68,9 @@ class TestCitiesApi(unittest.TestCase):
         self.assertEqual(len(body["snapshot_cities"]), 283)
         self.assertEqual(len(body["lookup_cities"]), 283)
         self.assertIn("Delhi", body["lookup_cities"])
+        # Level 3.50: pooled training cities for dataset-mode forecasting.
+        self.assertEqual(body["training_cities"], TRAINING_CITIES)
+        self.assertGreaterEqual(len(body["training_cities"]), 100)
 
 
 class TestPredictApi(unittest.TestCase):
@@ -281,6 +285,21 @@ class TestForecastApi(unittest.TestCase):
         self.assertEqual(result["interval"], (250.0, 350.0))
         self.assertIn("OpenAQ origin:", result["interval_note"])
         self.assertIn("not prospectively validated", result["interval_note"])
+
+    def test_snapshot_mode_accepts_snapshot_only_city(self):
+        # Level 3.50: snapshot mode covers all 283 snapshot cities, not just the 10 trained.
+        snapshot_only = sorted(set(SNAPSHOT_CITIES) - set(TRAINING_CITIES))[0]
+        with mock.patch.object(app_module, "_run_forecast", return_value=_fake_forecast_result()):
+            resp = CLIENT.get(f"/api/v1/forecast?city={snapshot_only}&horizon=24&mode=snapshot")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_live_and_dataset_reject_snapshot_only_city(self):
+        snapshot_only = sorted(set(SNAPSHOT_CITIES) - set(TRAINING_CITIES))[0]
+        for mode in ("live", "dataset"):
+            with self.subTest(mode=mode):
+                resp = CLIENT.get(f"/api/v1/forecast?city={snapshot_only}&horizon=24&mode={mode}")
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn("city", resp.get_json()["invalid"])
 
     def test_html_forecast_page_still_renders(self):
         # Regression guard for the extraction: the HTML view consumes the helper result
