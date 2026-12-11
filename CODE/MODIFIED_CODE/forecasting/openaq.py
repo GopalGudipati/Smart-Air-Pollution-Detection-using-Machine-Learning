@@ -308,12 +308,12 @@ _REFRESH_LOCK = threading.Lock()
 _REFRESHING = set()
 
 
-def _refresh_latest_table(city, max_locations, fresh_hours, cache_path):
+def _refresh_latest_table(city, max_locations, fresh_hours, cache_path, coords=None, process_key=None):
     try:
-        _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path)
+        _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path, coords=coords)
         try:
             from forecasting import live as _live_mod
-            _live_mod._CACHE.pop(f"openaq_latest:{city}", None)
+            _live_mod._CACHE.pop(process_key or f"openaq_latest:{city}", None)
         except Exception:
             pass
     except Exception:
@@ -323,17 +323,25 @@ def _refresh_latest_table(city, max_locations, fresh_hours, cache_path):
             _REFRESHING.discard(city)
 
 
-def _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path):
+def _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path, coords=None, process_key=None):
     with _REFRESH_LOCK:
         if city in _REFRESHING:
             return
         _REFRESHING.add(city)
     threading.Thread(target=_refresh_latest_table,
-                     args=(city, max_locations, fresh_hours, cache_path),
+                     args=(city, max_locations, fresh_hours, cache_path, coords, process_key),
                      daemon=True).start()
 
 
-def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False):
+def fetch_latest_table_coords(lat, lon, city_label, max_locations=12, fresh_hours=24, force=False):
+    """Level 3.87: latest-table for explicit coordinates (worldwide dashboard).
+    Disk cache is geo-keyed; SWR/process-cache keys follow the coordinates."""
+    process_key = f"openaq_latest_geo:{lat:.4f},{lon:.4f}"
+    return fetch_city_latest_table(city_label, max_locations, fresh_hours,
+                                   force=force, coords=(lat, lon), process_key=process_key)
+
+
+def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False, coords=None, process_key=None):
     """Latest measured values per *fresh* location near a city.
 
     Only locations whose readings are within `fresh_hours` of now are returned
@@ -346,7 +354,8 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False)
     thread refetches (paced calls would otherwise floor the first request
     after expiry at ~13s); older/absent caches fetch synchronously as before.
     """
-    cache_path = CACHE_DIR / f"openaq_latest_{city}.json"
+    cache_path = (CACHE_DIR / f"openaq_latest_geo_{coords[0]:.4f}_{coords[1]:.4f}.json"
+                  if coords else CACHE_DIR / f"openaq_latest_{city}.json")
     if not force and cache_path.exists():
         if _disk_fresh(cache_path):
             rows = _read_disk_rows(cache_path)
@@ -360,15 +369,17 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False)
             if age is not None and age < DISK_CACHE_TTL_SECONDS * 4:
                 rows = _read_disk_rows(cache_path)
                 if rows is not None:
-                    _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path)
+                    _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path,
+                                                   coords=coords, process_key=process_key)
                     return rows
-    return _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path)
+    return _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path, coords=coords)
 
 
-def _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path):
+def _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path, coords=None):
     from datetime import timedelta as _td
     cutoff = datetime.now(timezone.utc) - _td(hours=fresh_hours)
-    locations = fetch_city_locations(city)
+    locations = (fetch_locations_near(coords[0], coords[1], pages=3) if coords
+                 else fetch_city_locations(city))
     # Cheap pre-filter (no network): fresh by datetimeLast and has NAQI sensors.
     # Level 3.64: cap candidates at max_locations (was 2x). Every per-location
     # fetch pays the global 1.1s pacing slot, so 24 candidates floored a cold

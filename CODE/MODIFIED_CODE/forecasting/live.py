@@ -98,6 +98,11 @@ def _cached(key, producer, force=False):
 # ---------------------------------------------------------------- Open-Meteo
 def fetch_city_live(city, forecast_days=7):
     lat, lon = CITY_COORDS[city]
+    return fetch_city_live_coords(lat, lon, city, forecast_days=forecast_days)
+
+
+def fetch_city_live_coords(lat, lon, city_label, forecast_days=7):
+    """fetch_city_live for explicit coordinates (Level 3.87: worldwide dashboard)."""
     weather_vars = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation"
     weather_params = {
         "latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
@@ -137,7 +142,7 @@ def fetch_city_live(city, forecast_days=7):
         "ozone": "o3_cams", "sulphur_dioxide": "so2_cams", "carbon_monoxide": "co_cams"})
     hourly = w_hourly.merge(a_hourly, on="Timestamp", how="outer").sort_values("Timestamp")
     return {
-        "city": city,
+        "city": city_label,
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "weather_current": weather.get("current", {}),
         "aq_current": air.get("current", {}),
@@ -147,6 +152,12 @@ def fetch_city_live(city, forecast_days=7):
 
 def get_city_dashboard(city, force=False):
     return _cached(f"dashboard:{city}", lambda: fetch_city_live(city), force=force)
+
+
+def get_city_dashboard_coords(lat, lon, city_label, force=False):
+    """Dashboard cache for explicit coordinates (Level 3.87: worldwide)."""
+    return _cached(f"dashboard_geo:{lat:.4f},{lon:.4f}",
+                   lambda: fetch_city_live_coords(lat, lon, city_label), force=force)
 
 
 def fetch_all_cities_current(force=False):

@@ -150,6 +150,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.86: worldwide forecast -- live/openaq modes accept any place
   (page Place field + API ?place=) via coordinates-generalised frame
   builders; dataset/snapshot remain India-trained with a clear rejection.
+- Level 3.87: worldwide live dashboard -- ?place= geocodes any place for
+  the weather/CAMS dashboard and nearby OpenAQ stations (coords fetchers
+  + SWR latest-table generalised); the 10-city table/map stay the overview.
 """
 import gzip
 import json
@@ -180,7 +183,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.86"
+LEVEL_VERSION = "3.87"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -803,13 +806,30 @@ def live():
     labelled as such) and the latest CPCB measured station snapshot with a
     measured city NAQI. APIs are cached 30 minutes.
     The CPCB snapshot file downloads itself on first use (~14 MB).
-    Level 3.64: dashboard/all-cities/snapshot/OpenAQ stages run concurrently."""
+    Level 3.64: dashboard/all-cities/snapshot/OpenAQ stages run concurrently.
+    Level 3.87: ?place= geocodes any place for the dashboard + nearby OpenAQ
+    stations (the all-cities table/map stay the 10-city overview)."""
     from forecasting import live as live_mod
     from forecasting.cities import FORECAST_CITIES
 
     city = request.args.get("city", "Delhi")
     if city not in FORECAST_CITIES:
         city = "Delhi"
+    # Level 3.87: ?place= worldwide dashboard (geocoded coordinates; the
+    # 10-city table/map below stay the quick-switch overview).
+    place = (request.values.get("place") or "").strip()
+    coords = None
+    place_label = None
+    place_error = None
+    if place:
+        from forecasting.geo import resolve_place
+        resolved = resolve_place(place)
+        if resolved is None:
+            place_error = f"Could not find place '{place}'. Try a city, town, village or lat,lon."
+        else:
+            coords = (resolved["lat"], resolved["lon"])
+            place_label = f"{resolved['name']}, {resolved['country']}" if resolved.get("country") else resolved["name"]
+    display_city = place_label or city
     force = False  # Level 3.66: Refresh button removed; caches expire naturally.
     msg, dashboard, chart_svg = None, None, ""
     snapshot = None
@@ -817,15 +837,20 @@ def live():
     from forecasting import openaq as openaq_mod
 
     def _dashboard_task():
+        if place_error:
+            return None, "", place_error
         try:
-            dash = live_mod.get_city_dashboard(city, force=force)
+            if coords:
+                dash = live_mod.get_city_dashboard_coords(coords[0], coords[1], display_city, force=force)
+            else:
+                dash = live_mod.get_city_dashboard(city, force=force)
             chart = ""
             hourly = dash["hourly"]
             if "pm2_5_cams" in hourly:
                 chart = live_mod.svg_line_chart(
                     hourly["Timestamp"].dt.strftime("%m-%d %H:%M").tolist(),
                     hourly["pm2_5_cams"].tolist(),
-                    title=f"{city} CAMS PM2.5 forecast", unit="µg/m³")
+                    title=f"{display_city} CAMS PM2.5 forecast", unit="µg/m³")
             return dash, chart, None
         except Exception as exc:
             return None, "", (f"Live weather/air-quality fetch failed ({exc}). "
@@ -839,12 +864,17 @@ def live():
 
     def _snapshot_task():
         try:
-            return live_mod.snapshot_city_view(live_mod.load_snapshot(), city), None
+            return live_mod.snapshot_city_view(live_mod.load_snapshot(), display_city), None
         except Exception as exc:
             return None, f"CPCB snapshot unavailable ({exc})."
 
     def _openaq_task():
         try:
+            if coords:
+                return live_mod._cached(
+                    f"openaq_latest_geo:{coords[0]:.4f},{coords[1]:.4f}",
+                    lambda: openaq_mod.fetch_latest_table_coords(coords[0], coords[1], display_city, force=force),
+                    force=force), None
             return live_mod._cached(
                 f"openaq_latest:{city}",
                 lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force), None
@@ -875,14 +905,15 @@ def live():
     if snap_msg:
         msg = (msg + " " if msg else "") + snap_msg
     station_analysis = None
-    try:
-        station_path = DATA_DIR / f"station_analysis_{city}.json"
-        if station_path.exists():
-            station_analysis = json.loads(station_path.read_text(encoding="utf-8"))
-    except Exception:
-        station_analysis = None
+    if not place:  # precomputed per-city files exist only for the 10 dashboard cities
+        try:
+            station_path = DATA_DIR / f"station_analysis_{city}.json"
+            if station_path.exists():
+                station_analysis = json.loads(station_path.read_text(encoding="utf-8"))
+        except Exception:
+            station_analysis = None
     return render_template(
-        "live.html", cities=FORECAST_CITIES, selected_city=city, msg=msg,
+        "live.html", cities=FORECAST_CITIES, selected_city=display_city, msg=msg,
         dashboard=dashboard, chart_svg=chart_svg, all_cities=all_cities,
         map_cities=all_cities, snapshot=snapshot, station_analysis=station_analysis,
         openaq_configured=openaq_mod.is_configured(), openaq_table=openaq_table,

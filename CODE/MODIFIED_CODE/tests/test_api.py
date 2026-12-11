@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.86")
+            self.assertEqual(body["level"], "3.87")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -547,6 +547,44 @@ class TestRouteSweep(unittest.TestCase):
             resp = CLIENT.get("/live?city=Delhi")
         self.assertEqual(resp.status_code, 200)
         self.assertGreaterEqual(len(set(idents)), 3)
+
+    def test_live_place_dashboard(self):
+        # Level 3.87: ?place= geocodes and drives the coords dashboard +
+        # nearby-station OpenAQ table; snapshot/station cards key off the label.
+        place = {"name": "London", "lat": 51.5, "lon": -0.12, "country": "United Kingdom"}
+        hourly = pd.DataFrame({"Timestamp": pd.to_datetime(["2026-12-11 00:00", "2026-12-11 01:00"]),
+                               "pm2_5_cams": [10.0, 12.0]})
+        dashboard = {"hourly": hourly,
+                     "weather_current": {"temperature_2m": 9.0, "relative_humidity_2m": 70.0,
+                                         "wind_speed_10m": 4.0, "surface_pressure": 1005.0},
+                     "aq_current": {"pm2_5": 12.0, "pm10": 18.0, "nitrogen_dioxide": 8.0, "ozone": 30.0},
+                     "fetched_at": "x"}
+        empty_snap = pd.DataFrame({"City": [], "Station Name": [],
+                                   "Timestamp": pd.Series(dtype="datetime64[ns]")})
+        with mock.patch("forecasting.geo.resolve_place", return_value=place), \
+             mock.patch("forecasting.live.get_city_dashboard_coords", return_value=dashboard) as dash_mock, \
+             mock.patch("forecasting.live.fetch_all_cities_current", return_value=[]), \
+             mock.patch("forecasting.live.load_snapshot", return_value=empty_snap), \
+             mock.patch("forecasting.openaq.is_configured", return_value=True), \
+             mock.patch("forecasting.openaq.fetch_latest_table_coords", return_value=[]) as latest_mock:
+            resp = CLIENT.get("/live?place=London")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"London, United Kingdom", resp.data)
+        dash_mock.assert_called_once_with(51.5, -0.12, "London, United Kingdom", force=False)
+        latest_mock.assert_called_once()
+
+    def test_live_place_unresolvable_message(self):
+        empty_snap = pd.DataFrame({"City": [], "Station Name": [],
+                                   "Timestamp": pd.Series(dtype="datetime64[ns]")})
+        with mock.patch("forecasting.geo.resolve_place", return_value=None), \
+             mock.patch("forecasting.live.get_city_dashboard_coords") as dash_mock, \
+             mock.patch("forecasting.live.fetch_all_cities_current", return_value=[]), \
+             mock.patch("forecasting.live.load_snapshot", return_value=empty_snap), \
+             mock.patch("forecasting.openaq.is_configured", return_value=False):
+            resp = CLIENT.get("/live?place=NowhereZZZ")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Could not find place", resp.data)
+        dash_mock.assert_not_called()
 
     def test_robots_and_sitemap(self):
         # Level 3.58: crawlers' unconditional requests no longer 404.
