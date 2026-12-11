@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.78")
+            self.assertEqual(body["level"], "3.79")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -503,6 +503,20 @@ class TestRouteSweep(unittest.TestCase):
         self.assertNotIn('aria-label="Toggle dark mode"', base)
         self.assertIn("toggle dark mode", base)
 
+    def test_theme_three_way_system(self):
+        # Level 3.79: Light/Dark/Auto with live OS following; CSS-span labels
+        # keyed by data-theme-mode; theme-color metas follow resolved theme.
+        base = (app_module.BASE_DIR / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertIn("dataset.themeMode", base)
+        self.assertIn("'system'", base)
+        self.assertIn("mq.addEventListener('change', apply)", base)
+        self.assertIn('id="themeColorLight"', base)
+        self.assertIn('id="themeColorDark"', base)
+        self.assertIn("Auto theme", base)
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn('html[data-theme-mode="system"] .theme-toggle .t-auto', css)
+        self.assertIn('html[data-theme-mode="dark"] .theme-toggle .t-dark', css)
+
     def test_live_map_uses_esri_tiles(self):
         # Level 3.59: OSM tile servers 403-blocked automated traffic and CARTO
         # free tiles require an API key; Esri Canvas basemaps are key-free and
@@ -554,6 +568,8 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn("themeToggle", live)
         self.assertIn("tileUrlForTheme", live)
         self.assertIn("removeLayer", live)
+        self.assertIn("applyTileTheme", live)  # 3.79: also on OS theme change
+        self.assertIn("osTheme.addEventListener('change'", live)
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("transition: none !important", css)

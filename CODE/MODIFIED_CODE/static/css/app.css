@@ -319,6 +319,15 @@ svg.chart { max-width: 100%; height: auto; }
   cursor: pointer;
 }
 .theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+/* Level 3.79: toggle label follows data-theme-mode (set pre-paint by the head
+   script) — no flash of the wrong label. Default (no JS): Light shown. */
+.theme-toggle .t-dark, .theme-toggle .t-auto { display: none; }
+html[data-theme-mode="dark"] .theme-toggle .t-light,
+html[data-theme-mode="dark"] .theme-toggle .t-auto { display: none; }
+html[data-theme-mode="dark"] .theme-toggle .t-dark { display: inline; }
+html[data-theme-mode="system"] .theme-toggle .t-light,
+html[data-theme-mode="system"] .theme-toggle .t-dark { display: none; }
+html[data-theme-mode="system"] .theme-toggle .t-auto { display: inline; }
 
 /* ---------- Level 3.56 polish: category accents, severity meter, home strip ---------- */
 .result-card { border-left: 6px solid var(--cat, var(--line)); }

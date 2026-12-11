@@ -5,16 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{% block meta_description %}Smart air pollution detection, forecasting and live monitoring for Indian cities (official CPCB NAQI).{% endblock %}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg', v=asset_version) }}">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1520">
+  <meta id="themeColorLight" name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta id="themeColorDark" name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1520">
   <title>{% block title %}Smart Air Pollution Detector{% endblock %}</title>
   <script>
-    /* Level 3.55: set theme before first paint (stored choice, else OS preference). */
+    /* Level 3.55 theme init, extended at 3.79 to three-way Light/Dark/Auto:
+       stored 'light'/'dark' wins; anything else (incl. absent) follows the OS.
+       Sets data-theme (resolved) + data-theme-mode (preference) pre-paint. */
     (function () {
       try {
         var t = localStorage.getItem('theme');
-        if (!t) { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
-        document.documentElement.dataset.theme = t;
+        var mode = (t === 'light' || t === 'dark') ? t : 'system';
+        var resolved = mode === 'system'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : mode;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themeMode = mode;
       } catch (e) { /* private mode etc.: light default via CSS variables */ }
     })();
   </script>
@@ -33,7 +39,7 @@
         {% endfor %}
       </ul>
     </nav>
-    <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">Dark mode</button>
+    <button type="button" class="theme-toggle" id="themeToggle"><span class="t-light">Light theme</span><span class="t-dark">Dark theme</span><span class="t-auto">Auto theme</span></button>
   </div>
 </header>
 <main id="main" class="container">
@@ -47,24 +53,43 @@
 </footer>
 {% block scripts %}{% endblock %}
 <script>
-  /* Level 3.55: dark-mode toggle (persisted; initial state from the head script). */
+  /* Level 3.79: three-way theme toggle (Light -> Dark -> Auto, persisted).
+     Visible label is CSS-driven by data-theme-mode spans (no flash, correct
+     even before this script runs); aria-pressed no longer applies (3-state).
+     Auto follows OS changes live via the matchMedia listener below. */
   (function () {
     var b = document.getElementById('themeToggle');
     if (!b) return;
-    function isDark() { return document.documentElement.dataset.theme === 'dark'; }
-    function sync() {
-      b.setAttribute('aria-pressed', String(isDark()));
-      b.textContent = isDark() ? 'Light mode' : 'Dark mode';
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function storedMode() {
+      var t = null;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      return (t === 'light' || t === 'dark') ? t : 'system';
+    }
+    function apply() {
+      var m = storedMode();
+      var r = m === 'system' ? (mq.matches ? 'dark' : 'light') : m;
+      document.documentElement.dataset.theme = r;
+      document.documentElement.dataset.themeMode = m;
+      var label = m === 'light' ? 'Light theme' : m === 'dark' ? 'Dark theme' : 'Auto theme';
       /* Accessible name must contain the visible label (Lighthouse 3.57). */
-      b.setAttribute('aria-label', b.textContent + ' — toggle dark mode');
+      b.setAttribute('aria-label', label + ' — toggle dark mode');
+      var lm = document.getElementById('themeColorLight');
+      var dm = document.getElementById('themeColorDark');
+      if (lm) lm.media = r === 'light' ? '(prefers-color-scheme: light)' : 'not all';
+      if (dm) dm.media = r === 'dark' ? '(prefers-color-scheme: dark)' : 'not all';
     }
     b.addEventListener('click', function () {
-      var next = isDark() ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
+      var m = storedMode();
+      var r = document.documentElement.dataset.theme;
+      /* From Auto, first click goes to the explicit opposite of what's shown. */
+      var next = m === 'system' ? (r === 'dark' ? 'light' : 'dark')
+               : m === 'light' ? 'dark' : 'system';
       try { localStorage.setItem('theme', next); } catch (e) {}
-      sync();
+      apply();
     });
-    sync();
+    if (mq.addEventListener) mq.addEventListener('change', apply);
+    apply();
   })();
 </script>
 </body>

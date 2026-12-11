@@ -174,16 +174,20 @@
       return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + esriBase + '/MapServer/tile/{z}/{y}/{x}';
     }
     let tiles = L.tileLayer(tileUrlForTheme(), TILE_OPTS).addTo(map);
-    const themeBtn = document.getElementById('themeToggle');
-    if (themeBtn) {
-      themeBtn.addEventListener('click', function () {
-        const next = tileUrlForTheme();
-        if (tiles._url !== next) {
-          map.removeLayer(tiles);
-          tiles = L.tileLayer(next, TILE_OPTS).addTo(map);
-        }
-      });
+    /* Level 3.79: also swap on OS theme change (Auto mode). Registration order
+       matters: base.html's media listener (registered at parse) updates
+       data-theme before this one (registered on DOMContentLoaded) reads it. */
+    function applyTileTheme() {
+      const next = tileUrlForTheme();
+      if (tiles._url !== next) {
+        map.removeLayer(tiles);
+        tiles = L.tileLayer(next, TILE_OPTS).addTo(map);
+      }
     }
+    const themeBtn = document.getElementById('themeToggle');
+    if (themeBtn) themeBtn.addEventListener('click', applyTileTheme);
+    const osTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    if (osTheme.addEventListener) osTheme.addEventListener('change', applyTileTheme);
     /* Level 3.61: cluster dense pins (overlapping 45px hit boxes at India zoom
        were the last Lighthouse target-size failure); plain markers if the
        plugin CDN fails. Cluster badges are 44px theme-accented divIcons. */
