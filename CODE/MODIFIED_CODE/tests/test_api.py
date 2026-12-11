@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.57")
+            self.assertEqual(body["level"], "3.58")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -445,6 +445,24 @@ class TestRouteSweep(unittest.TestCase):
 
     def test_favicon_204(self):
         self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
+
+    def test_robots_and_sitemap(self):
+        # Level 3.58: crawlers' unconditional requests no longer 404.
+        resp = CLIENT.get("/robots.txt")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"User-agent: *", resp.data)
+        self.assertIn(b"Sitemap:", resp.data)
+        resp = CLIENT.get("/sitemap.xml")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"<urlset", resp.data)
+        for path in (b"/lookup", b"/forecast", b"/live", b"/prediction"):
+            self.assertIn(path, resp.data)
+        # SVG favicon asset linked from base.html.
+        resp = CLIENT.get("/static/favicon.svg")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"AQI", resp.data)
+        home = CLIENT.get("/")
+        self.assertIn(b"favicon.svg", home.data)
 
     def test_a11y_fixes_present(self):
         # Level 3.57 Lighthouse fixes: btn contrast vars, prose-link underline,

@@ -47,6 +47,8 @@ What was fixed vs. the original TK123941 code:
   variables (dark primary was 4.10:1, hover 2.14:1), in-prose link underlines,
   theme-toggle accessible name contains its visible label, enlarged Leaflet
   marker hit areas, solid focus outline.
+- Level 3.58: /robots.txt + /sitemap.xml (were 404s hit by every crawler),
+  inline SVG favicon asset, theme-color metas.
 """
 import json
 import os
@@ -58,7 +60,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, Response, jsonify, render_template, request, session
+from flask import Flask, Response, jsonify, render_template, request, session, url_for
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
 from ml_pipeline import FEATURES, NUMERIC_FEATURES, preprocess_dataframe, time_split, train_and_evaluate
@@ -91,7 +93,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.57"
+LEVEL_VERSION = "3.58"
 
 
 def _load_cached_model(path):
@@ -230,6 +232,46 @@ def _too_large(exc):
 def favicon():
     """Level 3.43: browsers request this unconditionally; 204 avoids a noisy 404."""
     return Response(status=204)
+
+
+@webapp.route("/robots.txt")
+def robots_txt():
+    """Level 3.58: crawlers request this unconditionally (was a noisy 404)."""
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        f"Sitemap: {url_for('sitemap_xml', _external=True)}",
+        "",
+    ]
+    return Response("\n".join(lines), mimetype="text/plain")
+
+
+_SITEMAP_PAGES = [
+    ("/", "weekly", "1.0"),
+    ("/lookup", "weekly", "0.9"),
+    ("/forecast", "weekly", "0.8"),
+    ("/live", "daily", "0.8"),
+    ("/prediction", "monthly", "0.7"),
+    ("/model", "monthly", "0.6"),
+    ("/load", "monthly", "0.5"),
+    ("/view", "monthly", "0.5"),
+    ("/preprocess", "monthly", "0.5"),
+]
+
+
+@webapp.route("/sitemap.xml")
+def sitemap_xml():
+    """Level 3.58: public GET pages for search engines (absolute URLs)."""
+    base = request.host_url.rstrip("/")
+    urls = "".join(
+        f"<url><loc>{base}{path}</loc><changefreq>{freq}</changefreq>"
+        f"<priority>{prio}</priority></url>"
+        for path, freq, prio in _SITEMAP_PAGES)
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+           f"{urls}</urlset>")
+    return Response(xml, mimetype="application/xml")
 
 
 @webapp.errorhandler(404)
