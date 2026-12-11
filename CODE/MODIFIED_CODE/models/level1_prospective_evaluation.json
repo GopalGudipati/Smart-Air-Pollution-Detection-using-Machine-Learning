@@ -3,10 +3,10 @@
     "source": "OpenAQ per-location hourly pollutants (Delhi, station_hourly_Delhi.csv.gz)",
     "dates": [
       "2026-11-27",
-      "2026-12-10"
+      "2026-12-11"
     ],
     "locations": 30,
-    "station_day_rows": 390,
+    "station_day_rows": 394,
     "measured_parameters": [
       "PM2.5",
       "PM10",
@@ -26,49 +26,49 @@
   },
   "models": {
     "shipped": {
-      "accuracy": 0.4641025641025641,
-      "f1_macro": 0.37133765690252046,
-      "majority_baseline_accuracy": 0.517948717948718,
+      "accuracy": 0.4619289340101523,
+      "f1_macro": 0.40694034368365656,
+      "majority_baseline_accuracy": 0.48984771573604063,
       "per_class_f1": {
         "Good": 0.0,
-        "Satisfactory": 0.6,
-        "Moderate": 0.6454545454545455,
-        "Poor": 0.40160642570281124,
-        "Very Poor": 0.4044943820224719,
-        "Severe": 0.17647058823529413
+        "Satisfactory": 0.8,
+        "Moderate": 0.5938864628820961,
+        "Poor": 0.36885245901639346,
+        "Very Poor": 0.44360902255639095,
+        "Severe": 0.23529411764705882
       },
       "per_class_support": {
         "Good": 0.0,
-        "Satisfactory": 3.0,
-        "Moderate": 83.0,
-        "Poor": 72.0,
-        "Very Poor": 202.0,
+        "Satisfactory": 7.0,
+        "Moderate": 89.0,
+        "Poor": 75.0,
+        "Very Poor": 193.0,
         "Severe": 30.0
       }
     },
     "extended_candidate": {
-      "accuracy": 0.3564102564102564,
-      "f1_macro": 0.3139705803055555,
-      "majority_baseline_accuracy": 0.517948717948718,
+      "accuracy": 0.36548223350253806,
+      "f1_macro": 0.35942676134567203,
+      "majority_baseline_accuracy": 0.48984771573604063,
       "per_class_f1": {
         "Good": 0.0,
-        "Satisfactory": 0.6,
-        "Moderate": 0.5472636815920398,
-        "Poor": 0.3713355048859935,
-        "Very Poor": 0.18340611353711792,
+        "Satisfactory": 0.875,
+        "Moderate": 0.5471698113207547,
+        "Poor": 0.35526315789473684,
+        "Very Poor": 0.19730941704035873,
         "Severe": 0.18181818181818182
       },
       "per_class_support": {
         "Good": 0.0,
-        "Satisfactory": 3.0,
-        "Moderate": 83.0,
-        "Poor": 72.0,
-        "Very Poor": 202.0,
+        "Satisfactory": 7.0,
+        "Moderate": 89.0,
+        "Poor": 75.0,
+        "Very Poor": 193.0,
         "Severe": 30.0
       }
     }
   },
-  "agreement_rate": 0.841025641025641,
+  "agreement_rate": 0.8223350253807107,
   "decision_rule": "Deploy candidate only if prospective accuracy AND macro-F1 both beat shipped by >= 0.02 (fixed before seeing results).",
   "verdict": "keep_shipped_model",
   "caveats": "Delhi only; station-days within a date are correlated (effective n < rows); one winter fortnight; 6 of 12 pollutants measured (rest median-imputed by each pipeline identically); CO unit inferred by magnitude with ug->mg guard."

@@ -27,7 +27,7 @@ jobs:
       # by the Level-3.23 API tests (app import + test_client, pipelines stubbed),
       # but the heavy training stack (catboost/pyarrow) is deliberately not installed.
       - name: Install test dependencies
-        run: pip install pandas numpy scikit-learn joblib flask
+        run: pip install "pandas>=2,<4" "numpy>=1.26,<3" "scikit-learn>=1.4,<2" "joblib>=1.3,<2" "flask>=3,<4"
       - name: Run unit tests
         working-directory: CODE/MODIFIED_CODE
         run: python -m unittest discover -s tests -v
