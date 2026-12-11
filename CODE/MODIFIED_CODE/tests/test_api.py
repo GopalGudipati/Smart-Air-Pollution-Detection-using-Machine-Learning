@@ -4,6 +4,7 @@ Runs in the light CI job too: the Level-1 pipeline is stubbed, so no CatBoost/py
 unpickling happens here -- CI only needs flask added (see .github/workflows/tests.yml).
 """
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,7 +40,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.40")
+            self.assertEqual(body["level"], "3.43")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -375,6 +376,25 @@ class TestRouteSweep(unittest.TestCase):
         for path in ("/about", "/contact", "/services"):
             with self.subTest(path=path):
                 self.assertEqual(CLIENT.get(path).status_code, 404)
+
+    def test_no_legacy_html_hrefs_in_templates(self):
+        # Level 3.43: surviving templates must not link to *.html files (the pre-Flask
+        # template used index.html etc.; those hrefs 404 -- found on 4 pages' navs).
+        for template in sorted((app_module.BASE_DIR / "templates").glob("*.html")):
+            with self.subTest(template=template.name):
+                self.assertIsNone(re.search(r'href="[^"]*\.html"',
+                                            template.read_text(encoding="utf-8")))
+
+    def test_custom_404_page_and_api_json(self):
+        resp = CLIENT.get("/definitely-not-here")
+        self.assertEqual(resp.status_code, 404)
+        self.assertIn(b"Page not found: /definitely-not-here", resp.data)
+        resp = CLIENT.get("/api/v1/nope")
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.get_json()["error"], "Not found: /api/v1/nope")
+
+    def test_favicon_204(self):
+        self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
 
 
 if __name__ == "__main__":

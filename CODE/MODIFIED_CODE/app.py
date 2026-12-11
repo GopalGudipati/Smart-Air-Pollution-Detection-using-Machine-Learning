@@ -21,6 +21,8 @@ What was fixed vs. the original TK123941 code:
   all horizons) with an explicit coverage caveat; live/OpenAQ origins remain interval-free.
 - Level 3.31: OpenAQ-mode forecasts gain the same intervals (same caveat pattern);
   live CAMS origins remain interval-free (model-on-model uncertainty would mislead).
+- Level 3.43: dead legacy `index.html` nav links fixed (4 templates), friendly 404
+  handler (JSON for /api/*), and a 204 favicon route.
 """
 import json
 import os
@@ -60,7 +62,7 @@ webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax"
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.40"
+LEVEL_VERSION = "3.43"
 
 
 def _load_cached_model(path):
@@ -169,6 +171,24 @@ def _security_headers(response):
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+
+@webapp.route("/favicon.ico")
+def favicon():
+    """Level 3.43: browsers request this unconditionally; 204 avoids a noisy 404."""
+    return Response(status=204)
+
+
+@webapp.errorhandler(404)
+def _not_found(exc):
+    """Level 3.43: friendly 404 -- JSON for /api/*, the lookup page (with message) otherwise."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": f"Not found: {request.path}"}), 404
+    from forecasting.cities import FORECAST_CITIES
+    today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+    return render_template("lookup.html", cities=FORECAST_CITIES, selected_city="Delhi",
+                           selected_date=today_str,
+                           msg=f"Page not found: {request.path} — use the lookup below or the navigation above."), 404
 
 
 @webapp.route("/")
