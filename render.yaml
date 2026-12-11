@@ -12,5 +12,7 @@ services:
     envVars:
       - key: FLASK_DEBUG
         value: "0"
+      - key: FLASK_SECURE_COOKIES
+        value: "1"  # Level 3.40: session cookie Secure flag (Render serves HTTPS only)
       - key: OPENAQ_API_KEY
         sync: false  # set the value in the Render dashboard (Environment tab); never commit it

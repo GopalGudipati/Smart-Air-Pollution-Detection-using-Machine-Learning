@@ -53,11 +53,14 @@ webapp = Flask(__name__)
 # Per-process secret: fine for the single-worker deployment (Dockerfile uses 1 worker);
 # sessions simply reset on restart, exactly like the pre-3.25 in-memory global did.
 webapp.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
-webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                     # Level 3.40: Secure flag on HTTPS deployments (render.yaml sets
+                     # FLASK_SECURE_COOKIES=1); local http dev keeps working unset.
+                     SESSION_COOKIE_SECURE=os.environ.get("FLASK_SECURE_COOKIES", "0") == "1")
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.36"
+LEVEL_VERSION = "3.40"
 
 
 def _load_cached_model(path):

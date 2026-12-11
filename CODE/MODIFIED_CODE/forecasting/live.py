@@ -21,6 +21,7 @@ forces a fetch and writes data/live_snapshot.json for offline inspection.
 """
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -47,9 +48,38 @@ SNAPSHOT_COLUMN_MAP = {
 
 
 def _fetch_json(url, timeout=60):
-    request = urllib.request.Request(url, headers={"User-Agent": "TK123941-air-pollution/level3"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    """GET JSON with bounded retry on 429/5xx/network errors (Level 3.40).
+
+    Render's shared egress IP draws Open-Meteo HTTP 429s (observed production
+    live-mode failures); transient bursts clear within seconds, while a
+    persistent quota still surfaces as the caller's graceful error after the
+    final attempt. Non-retryable 4xx raise immediately. Worst-case added wait
+    is ~12 s (plus a capped Retry-After), far inside the 300 s worker timeout.
+    """
+    delays = (2.0, 5.0)
+    last_exc = None
+    for attempt in range(3):
+        wait = delays[min(attempt, len(delays) - 1)]
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "TK123941-air-pollution/level3"})
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and exc.code < 500:
+                raise
+            last_exc = exc
+            headers = getattr(exc, "headers", None)
+            retry_after = headers.get("Retry-After") if headers is not None else None
+            if retry_after:
+                try:
+                    wait = min(float(retry_after), 30.0)
+                except (TypeError, ValueError):
+                    pass
+        except (urllib.error.URLError, OSError) as exc:
+            last_exc = exc
+        if attempt < 2:
+            time.sleep(wait)
+    raise last_exc
 
 
 def _cached(key, producer, force=False):
