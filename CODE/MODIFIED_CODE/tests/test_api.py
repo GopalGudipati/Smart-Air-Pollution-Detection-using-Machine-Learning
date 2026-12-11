@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.62")
+            self.assertEqual(body["level"], "3.63")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -52,6 +52,19 @@ class TestHealthz(unittest.TestCase):
         self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
         self.assertIn("frame-ancestors 'none'", resp.headers.get("Content-Security-Policy", ""))
         self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+
+    def test_csp_fonts_removed_and_hsts_gate(self):
+        # Level 3.63: no template loads webfonts (system stack since 3.54),
+        # so the CSP must not allowlist Google Fonts hosts; HSTS follows the
+        # FLASK_SECURE_COOKIES deployment gate (off locally, on Render).
+        csp = CLIENT.get("/").headers.get("Content-Security-Policy", "")
+        self.assertNotIn("fonts.googleapis.com", csp)
+        self.assertNotIn("fonts.gstatic.com", csp)
+        self.assertIsNone(CLIENT.get("/").headers.get("Strict-Transport-Security"))
+        with mock.patch.object(app_module, "_HSTS_ENABLED", True):
+            resp = CLIENT.get("/")
+        self.assertIn("max-age=31536000", resp.headers.get("Strict-Transport-Security", ""))
+        self.assertIn("includeSubDomains", resp.headers.get("Strict-Transport-Security", ""))
 
 
 class TestCitiesApi(unittest.TestCase):

@@ -63,6 +63,10 @@ What was fixed vs. the original TK123941 code:
   >=1 KB text-like bodies; ETag weakened per encoding). Pre-flight recheck:
   weekly task Ready for Mon 2026-12-14 07:00; Docker CI unverifiable locally
   (no gh CLI on this machine).
+- Level 3.63: security headers round 2 -- env-gated HSTS (same
+  FLASK_SECURE_COOKIES gate as Secure cookies; render.yaml sets it), CSP
+  Google Fonts hosts removed (no template loads webfonts since the 3.54
+  rewrite; system font stack only).
 """
 import gzip
 import json
@@ -108,7 +112,10 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.62"
+LEVEL_VERSION = "3.63"
+
+# Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
+_HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
 
 
 @webapp.context_processor
@@ -219,8 +226,9 @@ def _predict_category(pipeline, row):
 @webapp.after_request
 def _security_headers(response):
     """Level 3.23 hardening: clickjacking/MIME-sniffing/referrer leaks + a CSP that
-    allows exactly what the templates already load (Leaflet + Esri tiles on /live
-    since Level 3.59, Google Fonts, inline scripts/styles)."""
+    allows exactly what the templates load (Leaflet + Esri tiles on /live, inline
+    scripts/styles; Google Fonts hosts dropped at 3.63 -- no template uses webfonts,
+    fonts are the system stack). HSTS added on HTTPS deployments (3.63)."""
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -229,11 +237,14 @@ def _security_headers(response):
         "Content-Security-Policy",
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-        "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com; "
+        "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+        "font-src 'self'; "
         "img-src 'self' data: https://unpkg.com https://server.arcgisonline.com; "
         "connect-src 'self' https://server.arcgisonline.com; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    if _HSTS_ENABLED:
+        response.headers.setdefault("Strict-Transport-Security",
+                                    "max-age=31536000; includeSubDomains")
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")
     return response
