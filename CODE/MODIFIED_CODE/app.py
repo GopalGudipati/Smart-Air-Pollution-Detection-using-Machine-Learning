@@ -15,16 +15,20 @@ What was fixed vs. the original TK123941 code:
   security headers, cached Level-1 pipeline loading, secure-by-default debug flag.
 - Level 3.24: forecast computation extracted to _run_forecast() shared by /forecast
   and GET /api/v1/forecast; module-level FORECAST_MODE_NOTES/FORECAST_HORIZONS.
+- Level 3.25: upload/train state is per-visitor (server-side, cookie-token keyed)
+  instead of one global STATE shared by everybody; session pipeline wins on /prediction.
 """
 import json
 import os
+import secrets
 import time
+import uuid
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, session
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
 from ml_pipeline import FEATURES, NUMERIC_FEATURES, preprocess_dataframe, time_split, train_and_evaluate
@@ -40,9 +44,16 @@ HOURLY_DATA = DATA_DIR / "hourly_city_aqi_weather.csv.gz"
 _FORECAST_CACHE = {}
 
 webapp = Flask(__name__)
-STATE = {}  # uploaded dataframe + splits for this session (set by /load, /preprocess)
+# Level 3.25: per-visitor upload/train state. The cookie carries only an unguessable
+# token; the dataframes live server-side in _SESSION_STATES (bounded, oldest evicted).
+# Per-process secret: fine for the single-worker deployment (Dockerfile uses 1 worker);
+# sessions simply reset on restart, exactly like the pre-3.25 in-memory global did.
+webapp.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+_SESSION_STATES = {}
+_MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.24"
+LEVEL_VERSION = "3.25"
 
 
 def _load_cached_model(path):
@@ -65,14 +76,44 @@ def _evict_cached_model(path):
     _FORECAST_CACHE.pop(path, None)
 
 
+def _session_state(create=True):
+    """This visitor's upload/train state dict (Level 3.25).
+
+    Keyed by the random `sid` cookie token; created (and the cookie minted) on
+    first write when create=True. With create=False a visitor without a cookie
+    gets a throwaway {} (no cookie minted, nothing stored). Outside a request
+    context also returns {} -- callers treat that as "no session state".
+    Bounded to _MAX_SESSIONS entries, oldest evicted first (512 MB worker).
+    """
+    try:
+        token = session.get("sid")
+    except RuntimeError:
+        return {}
+    if not token:
+        if not create:
+            return {}
+        token = uuid.uuid4().hex
+        session["sid"] = token
+    state = _SESSION_STATES.get(token)
+    if state is None:
+        while len(_SESSION_STATES) >= _MAX_SESSIONS:
+            _SESSION_STATES.pop(next(iter(_SESSION_STATES)))
+        state = _SESSION_STATES[token] = {}
+    return state
+
+
 def load_saved_pipeline():
-    # Level 3.23: go through the bounded _load_cached_model cache instead of a fresh
-    # joblib.load on every prediction request (the forecast routes already did this;
-    # /prediction re-unpickled the full CatBoost pipeline per click).
+    # Level 3.25: this visitor's freshly trained pipeline wins; otherwise the saved
+    # file (last_model.joblib written by the Model page, else committed model.joblib)
+    # through the bounded cache (Level 3.23). Pre-3.25 this fell back to one global
+    # STATE shared by all visitors.
+    session_pipeline = _session_state(create=False).get("pipeline")
+    if session_pipeline is not None:
+        return session_pipeline
     for path in (LAST_MODEL, DEFAULT_MODEL):
         if path.exists():
             return _load_cached_model(path)
-    return STATE.get("pipeline")
+    return None
 
 
 def _day_of_week(ts):
@@ -163,8 +204,9 @@ def load():
             df = pd.read_csv(file)
         except Exception as exc:  # unreadable CSV etc. -- tell the user, don't crash silently
             return render_template("load.html", msg=f"Could not read that file: {exc}")
-        STATE["df"] = df
-        STATE["dataset"] = df.head(100)
+        state = _session_state()
+        state["df"] = df
+        state["dataset"] = df.head(100)
         msg = f"Data Loaded Successfully ({len(df)} rows, {len(df.columns)} columns)"
         return render_template("load.html", msg=msg)
     return render_template("load.html")
@@ -172,7 +214,7 @@ def load():
 
 @webapp.route("/view")
 def view():
-    dataset = STATE.get("dataset")
+    dataset = _session_state(create=False).get("dataset")
     if dataset is None:
         return render_template("load.html", msg="Please upload a dataset first.")
     return render_template("view.html", columns=dataset.columns.values,
@@ -182,16 +224,17 @@ def view():
 @webapp.route("/preprocess", methods=["POST", "GET"])
 def preprocess():
     if request.method == "POST":
-        if "df" not in STATE:
+        state = _session_state(create=False)
+        if "df" not in state:
             return render_template("load.html", msg="Please upload the required dataset first.")
         try:
             size = int(request.form.get("split", 20))
             test_fraction = min(max(size, 5), 50) / 100
-            clean, info = preprocess_dataframe(STATE["df"])
+            clean, info = preprocess_dataframe(state["df"])
             train_df, test_df, cutoff = time_split(clean, test_fraction=test_fraction)
         except Exception as exc:
             return render_template("preprocess.html", msg=f"Preprocessing failed: {exc}")
-        STATE.update(clean=clean, train=train_df, test=test_df, info=info)
+        state.update(clean=clean, train=train_df, test=test_df, info=info)
         DATA_DIR.mkdir(exist_ok=True)
         clean.to_csv(DATA_DIR / "preprocessed_v2.csv", index=False)
         msg = (f"Preprocessed: kept {info['rows_kept']}/{info['rows_in']} rows from "
@@ -205,7 +248,8 @@ def preprocess():
 @webapp.route("/model", methods=["POST", "GET"])
 def model():
     if request.method == "POST":
-        if "train" not in STATE:
+        state = _session_state(create=False)
+        if "train" not in state:
             return render_template("load.html", msg="Please upload and preprocess a dataset first.")
         try:
             choice = int(request.form.get("algo", 0))
@@ -215,13 +259,13 @@ def model():
             return render_template("model.html", msg="Please Choose an Algorithm to Train")
         algo = ALGO_BY_INT[choice]
         try:
-            pipeline, metrics = train_and_evaluate(STATE["train"], STATE["test"], algo)
+            pipeline, metrics = train_and_evaluate(state["train"], state["test"], algo)
         except ImportError:
             return render_template("model.html",
                                    msg="CatBoost is not installed on this server (pip install catboost).")
         except Exception as exc:
             return render_template("model.html", msg=f"Training failed: {exc}")
-        STATE["pipeline"] = pipeline
+        state["pipeline"] = pipeline
         MODEL_DIR.mkdir(exist_ok=True)
         joblib.dump(pipeline, LAST_MODEL)
         _evict_cached_model(LAST_MODEL)  # never serve the pre-retrain pipeline from cache

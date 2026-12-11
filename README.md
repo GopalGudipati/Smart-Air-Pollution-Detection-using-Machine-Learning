@@ -31,6 +31,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.22 — Deployed on Render + 512MB hardening** | Live at smart-air-pollution-detection.onrender.com; bounded model cache + float32 dataset loads fix free-tier OOM/502s. | `README_LEVEL322.md`, `render.yaml`, `DEPLOY.md` |
 | **3.23 — JSON API + production hardening** | `/healthz` lightweight probe (Render/Fly health checks), `/api/v1/lookup` + `/api/v1/predict` + `/api/v1/cities` JSON twins of the HTML flows, security headers/CSP, cached Level-1 pipeline, secure-by-default debug. | `app.py`, `tests/test_api.py`, `notebooks/14_json_api.ipynb`, `README_LEVEL323.md` |
 | **3.24 — Forecast JSON API** | Forecast computation extracted to shared `_run_forecast()`; `GET /api/v1/forecast` JSON twin of `/forecast` (HTML chart/multi-city/CSV stay page-only). Verified identical numbers (dataset +24h 365.7, snapshot 409.0). | `app.py`, `tests/test_api.py`, `notebooks/15_forecast_api.ipynb`, `README_LEVEL324.md` |
+| **3.25 — Per-visitor session state** | Upload→preprocess→train flow isolated per visitor (server-side dicts keyed by signed cookie token, bounded to 8 sessions) instead of one global `STATE`; session-trained pipeline takes precedence on `/prediction`. | `app.py`, `tests/test_api.py`, `notebooks/16_session_isolation.ipynb`, `README_LEVEL325.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -80,6 +81,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions
     templates/  static/  models/  models_forecast/  data/
 ```

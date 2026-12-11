@@ -3,6 +3,7 @@
 Runs in the light CI job too: the Level-1 pipeline is stubbed, so no CatBoost/pyarrow
 unpickling happens here -- CI only needs flask added (see .github/workflows/tests.yml).
 """
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest import mock
 
 import numpy as np
 import pandas as pd
+from flask import session as flask_session
 
 import app as app_module
 
@@ -37,7 +39,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.24")
+            self.assertEqual(body["level"], "3.25")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -183,6 +185,82 @@ class TestForecastApi(unittest.TestCase):
                                                    "horizon": "24", "group": "general"})
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"321.5", resp.data)
+
+
+class TestSessionIsolation(unittest.TestCase):
+    """Level 3.25: /load state is per-visitor (cookie token), not one global STATE."""
+
+    @staticmethod
+    def _upload(client, marker):
+        csv_bytes = f"COL{marker}\nVAL{marker}\nVAL{marker}2\n".encode()
+        return client.post("/load", data={"file": (io.BytesIO(csv_bytes), "x.csv")},
+                           content_type="multipart/form-data")
+
+    def test_upload_isolated_between_clients(self):
+        client_a = app_module.webapp.test_client()
+        client_b = app_module.webapp.test_client()
+        self.assertEqual(self._upload(client_a, "AAA").status_code, 200)
+        self.assertIn(b"VALAAA", client_a.get("/view").data)
+        # A different visitor (no cookie) must not see A's upload.
+        resp_b = client_b.get("/view")
+        self.assertEqual(resp_b.status_code, 200)
+        self.assertNotIn(b"VALAAA", resp_b.data)
+        # B uploads its own file: each visitor keeps seeing only their own dataset.
+        self.assertEqual(self._upload(client_b, "BBB").status_code, 200)
+        body_b = client_b.get("/view").data
+        self.assertIn(b"VALBBB", body_b)
+        self.assertNotIn(b"VALAAA", body_b)
+        body_a = client_a.get("/view").data
+        self.assertIn(b"VALAAA", body_a)
+        self.assertNotIn(b"VALBBB", body_a)
+
+    def test_no_session_outside_request_context(self):
+        # Direct calls (no request active) degrade to "no state", never crash.
+        self.assertEqual(app_module._session_state(create=False), {})
+        self.assertEqual(app_module._session_state(), {})
+
+    def test_session_pipeline_preferred_over_saved_file(self):
+        stub = _StubPipeline()
+        app_module._SESSION_STATES["tok-pref"] = {"pipeline": stub}
+        try:
+            with app_module.webapp.test_request_context():
+                flask_session["sid"] = "tok-pref"
+                self.assertIs(app_module.load_saved_pipeline(), stub)
+            with app_module.webapp.test_request_context():
+                flask_session["sid"] = "tok-empty"
+                with mock.patch.object(app_module, "_load_cached_model",
+                                       return_value="FILE_MODEL") as cached:
+                    self.assertEqual(app_module.load_saved_pipeline(), "FILE_MODEL")
+                    cached.assert_called_once()
+        finally:
+            app_module._SESSION_STATES.pop("tok-pref", None)
+            app_module._SESSION_STATES.pop("tok-empty", None)
+
+    def test_session_bound_evicts_oldest(self):
+        app_module._SESSION_STATES.clear()
+        try:
+            with app_module.webapp.test_request_context():
+                for i in range(app_module._MAX_SESSIONS + 2):
+                    flask_session["sid"] = f"tok-{i}"
+                    app_module._session_state()
+            self.assertEqual(len(app_module._SESSION_STATES), app_module._MAX_SESSIONS)
+            self.assertNotIn("tok-0", app_module._SESSION_STATES)
+            self.assertIn(f"tok-{app_module._MAX_SESSIONS + 1}", app_module._SESSION_STATES)
+        finally:
+            app_module._SESSION_STATES.clear()
+
+    def test_prediction_page_uses_session_pipeline(self):
+        client = app_module.webapp.test_client()
+        token = "tok-predict-page"
+        app_module._SESSION_STATES[token] = {"pipeline": _StubPipeline()}
+        try:
+            with client.session_transaction() as sess:
+                sess["sid"] = token
+            resp = client.post("/prediction", data=FULL_PAYLOAD)
+        finally:
+            app_module._SESSION_STATES.pop(token, None)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Predicted AQI Category: Severe", resp.data)
 
 
 if __name__ == "__main__":
