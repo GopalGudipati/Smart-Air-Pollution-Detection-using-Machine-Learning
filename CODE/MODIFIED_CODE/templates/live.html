@@ -3,6 +3,7 @@
 {% block meta_description %}Live air-quality dashboard: Open-Meteo weather, CAMS model air quality, OpenAQ measured stations and CPCB snapshot NAQI for Indian cities.{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="preconnect" href="https://server.arcgisonline.com">
 {% endblock %}
 {% block content %}
 <h1 class="page-title">Live Air Quality Dashboard</h1>
@@ -151,9 +152,11 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   const cities = {{ map_cities|tojson }};
+  /* Level 3.60: deferred Leaflet executes before DOMContentLoaded, so init there. */
+  window.addEventListener('DOMContentLoaded', function () {
   if (window.L) {
     const map = L.map('map').setView([21.5, 80.5], 5);
     /* Level 3.59: Esri Canvas basemaps (no key; OSM tiles 403-blocked us and
@@ -173,5 +176,6 @@
     });
     if (points.length > 1) { map.fitBounds(points, { padding: [24, 24] }); }
   }
+  });
 </script>
 {% endblock %}

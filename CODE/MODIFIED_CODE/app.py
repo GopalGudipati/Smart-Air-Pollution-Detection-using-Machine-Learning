@@ -53,6 +53,9 @@ What was fixed vs. the original TK123941 code:
   "Access blocked" policy blocks seen in QA; CARTO free tiles now require an
   API key) to theme-aware Esri Canvas basemaps (World_Light/Dark_Gray_Base
   chosen from data-theme, {z}/{y}/{x} order); CSP img/connect hosts updated.
+- Level 3.60: static-asset cache-busting (?v=LEVEL_VERSION via context
+  processor -- unversioned app.css was cached 12h across deploys); Leaflet
+  JS deferred (init on DOMContentLoaded) + preconnect to the Esri tile host.
 """
 import json
 import os
@@ -97,7 +100,13 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.59"
+LEVEL_VERSION = "3.60"
+
+
+@webapp.context_processor
+def _inject_asset_version():
+    """Level 3.60: ?v=<level> cache-busting for static assets (see base.html)."""
+    return {"asset_version": LEVEL_VERSION}
 
 
 def _load_cached_model(path):

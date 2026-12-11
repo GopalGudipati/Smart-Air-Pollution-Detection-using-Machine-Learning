@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.59")
+            self.assertEqual(body["level"], "3.60")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -494,6 +494,17 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn("server.arcgisonline.com", csp)
         self.assertNotIn("tile.openstreetmap.org", csp)
         self.assertNotIn("basemaps.cartocdn.com", csp)
+
+    def test_asset_versioning_and_map_hints(self):
+        # Level 3.60: ?v=<level> on static assets (12h cache safety); Leaflet
+        # deferred with DOMContentLoaded init; preconnect to the tile host.
+        resp = CLIENT.get("/")
+        self.assertIn(f"css/app.css?v={app_module.LEVEL_VERSION}".encode(), resp.data)
+        self.assertIn(f"favicon.svg?v={app_module.LEVEL_VERSION}".encode(), resp.data)
+        live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
+        self.assertIn('<link rel="preconnect" href="https://server.arcgisonline.com">', live)
+        self.assertIn('<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">', live)
+        self.assertIn("addEventListener('DOMContentLoaded'", live)
 
     def test_home_top_cities_strip(self):
         # Level 3.56: homepage hero carries snapshot top/bottom city chips.
