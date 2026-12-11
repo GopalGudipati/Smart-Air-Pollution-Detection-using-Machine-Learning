@@ -7,6 +7,8 @@ import gzip
 import io
 import re
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -42,7 +44,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.63")
+            self.assertEqual(body["level"], "3.64")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -477,6 +479,35 @@ class TestRouteSweep(unittest.TestCase):
         self.assertEqual(gzip.decompress(css_gz.data), css_plain.data)
         small = CLIENT.get("/healthz", headers={"Accept-Encoding": "gzip"})
         self.assertNotIn("gzip", small.headers.get("Content-Encoding", ""))
+
+    def test_live_stages_run_concurrently(self):
+        # Level 3.64: dashboard/all-cities/snapshot/OpenAQ stages run on
+        # parallel worker threads (recorded idents), page still renders.
+        idents = []
+
+        def _slow(value):
+            def _fn(*a, **k):
+                idents.append(threading.get_ident())
+                time.sleep(0.05)
+                return value
+            return _fn
+
+        hourly = pd.DataFrame({"Timestamp": pd.to_datetime(["2026-12-11 00:00", "2026-12-11 01:00"]),
+                               "pm2_5_cams": [10.0, 12.0]})
+        dashboard = {"hourly": hourly,
+                     "weather_current": {"temperature_2m": 20.0, "relative_humidity_2m": 40.0,
+                                         "wind_speed_10m": 5.0, "surface_pressure": 1000.0},
+                     "aq_current": {"pm2_5": 10.0, "pm10": 15.0, "nitrogen_dioxide": 3.0, "ozone": 4.0},
+                     "fetched_at": "x"}
+        with mock.patch("forecasting.live.get_city_dashboard", side_effect=_slow(dashboard)), \
+             mock.patch("forecasting.live.fetch_all_cities_current", side_effect=_slow([])), \
+             mock.patch("forecasting.live.load_snapshot", side_effect=_slow(object())), \
+             mock.patch("forecasting.live.snapshot_city_view", side_effect=_slow(None)), \
+             mock.patch("forecasting.openaq.is_configured", return_value=True), \
+             mock.patch("forecasting.openaq.fetch_city_latest_table", side_effect=_slow([])):
+            resp = CLIENT.get("/live?city=Delhi")
+        self.assertEqual(resp.status_code, 200)
+        self.assertGreaterEqual(len(set(idents)), 3)
 
     def test_robots_and_sitemap(self):
         # Level 3.58: crawlers' unconditional requests no longer 404.

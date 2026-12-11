@@ -67,6 +67,12 @@ What was fixed vs. the original TK123941 code:
   FLASK_SECURE_COOKIES gate as Secure cookies; render.yaml sets it), CSP
   Google Fonts hosts removed (no template loads webfonts since the 3.54
   rewrite; system font stack only).
+- Level 3.64: /live stages (dashboard, all-cities, snapshot, OpenAQ) run
+  concurrently -- cold load was 5.8s serial (warm-cache); OpenAQ's global
+  pacing lock keeps the quota safe under overlap. Per-stage errors
+  unchanged. OpenAQ latest-table candidates capped at max_locations
+  (was 2x): each fetch pays the 1.1s pacing slot, so 24 candidates floored
+  a truly cold load at ~26s (measured 27.2s once the disk cache expired).
 """
 import gzip
 import json
@@ -112,7 +118,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.63"
+LEVEL_VERSION = "3.64"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -813,7 +819,8 @@ def live():
     """Level-3 live dashboard: Open-Meteo weather + CAMS forecast (model,
     labelled as such) and the latest CPCB measured station snapshot with a
     measured city NAQI. APIs are cached 30 minutes; ?refresh=1 refetches.
-    The CPCB snapshot file downloads itself on first use (~14 MB)."""
+    The CPCB snapshot file downloads itself on first use (~14 MB).
+    Level 3.64: dashboard/all-cities/snapshot/OpenAQ stages run concurrently."""
     from forecasting import live as live_mod
     from forecasting.cities import FORECAST_CITIES
 
@@ -822,35 +829,68 @@ def live():
         city = "Delhi"
     force = request.args.get("refresh") == "1"
     msg, dashboard, chart_svg = None, None, ""
-    try:
-        dashboard = live_mod.get_city_dashboard(city, force=force)
-        hourly = dashboard["hourly"]
-        if "pm2_5_cams" in hourly:
-            chart_svg = live_mod.svg_line_chart(
-                hourly["Timestamp"].dt.strftime("%m-%d %H:%M").tolist(),
-                hourly["pm2_5_cams"].tolist(),
-                title=f"{city} CAMS PM2.5 forecast", unit="µg/m³")
-    except Exception as exc:
-        msg = f"Live weather/air-quality fetch failed ({exc}). Check the internet connection and retry."
-    try:
-        all_cities = live_mod.fetch_all_cities_current(force=force)
-    except Exception:
-        all_cities = []
     snapshot = None
-    try:
-        snapshot = live_mod.snapshot_city_view(live_mod.load_snapshot(), city)
-    except Exception as exc:
-        msg = (msg + " " if msg else "") + f"CPCB snapshot unavailable ({exc})."
-    # OpenAQ v3 measured stations (only with a configured free API key).
-    from forecasting import openaq as openaq_mod
     openaq_table, openaq_error = None, None
-    if openaq_mod.is_configured():
+    from forecasting import openaq as openaq_mod
+
+    def _dashboard_task():
         try:
-            openaq_table = live_mod._cached(
-                f"openaq_latest:{city}",
-                lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force)
+            dash = live_mod.get_city_dashboard(city, force=force)
+            chart = ""
+            hourly = dash["hourly"]
+            if "pm2_5_cams" in hourly:
+                chart = live_mod.svg_line_chart(
+                    hourly["Timestamp"].dt.strftime("%m-%d %H:%M").tolist(),
+                    hourly["pm2_5_cams"].tolist(),
+                    title=f"{city} CAMS PM2.5 forecast", unit="µg/m³")
+            return dash, chart, None
         except Exception as exc:
-            openaq_error = str(exc)
+            return None, "", (f"Live weather/air-quality fetch failed ({exc}). "
+                              "Check the internet connection and retry.")
+
+    def _all_cities_task():
+        try:
+            return live_mod.fetch_all_cities_current(force=force)
+        except Exception:
+            return []
+
+    def _snapshot_task():
+        try:
+            return live_mod.snapshot_city_view(live_mod.load_snapshot(), city), None
+        except Exception as exc:
+            return None, f"CPCB snapshot unavailable ({exc})."
+
+    def _openaq_task():
+        try:
+            return live_mod._cached(
+                f"openaq_latest:{city}",
+                lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force), None
+        except Exception as exc:
+            return None, str(exc)
+
+    # Level 3.64: the four stages are independent (distinct upstreams/caches),
+    # so run them concurrently instead of serially (cold /live was 5.8s).
+    # OpenAQ pacing stays enforced inside its client (global 1.1s slot lock),
+    # so overlapping it with Open-Meteo cannot burst the per-minute quota.
+    # Per-stage error handling and msg assembly order are unchanged.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {
+            "dashboard": pool.submit(_dashboard_task),
+            "all_cities": pool.submit(_all_cities_task),
+            "snapshot": pool.submit(_snapshot_task),
+        }
+        if openaq_mod.is_configured():
+            futures["openaq"] = pool.submit(_openaq_task)
+        dashboard, chart_svg, dash_msg = futures["dashboard"].result()
+        all_cities = futures["all_cities"].result()
+        snapshot, snap_msg = futures["snapshot"].result()
+        if "openaq" in futures:
+            openaq_table, openaq_error = futures["openaq"].result()
+    if dash_msg:
+        msg = dash_msg
+    if snap_msg:
+        msg = (msg + " " if msg else "") + snap_msg
     station_analysis = None
     try:
         station_path = DATA_DIR / f"station_analysis_{city}.json"

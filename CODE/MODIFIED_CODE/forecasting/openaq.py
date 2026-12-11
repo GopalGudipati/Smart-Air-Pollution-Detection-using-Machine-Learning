@@ -300,9 +300,12 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False)
     cutoff = datetime.now(timezone.utc) - _td(hours=fresh_hours)
     locations = fetch_city_locations(city)
     # Cheap pre-filter (no network): fresh by datetimeLast and has NAQI sensors.
+    # Level 3.64: cap candidates at max_locations (was 2x). Every per-location
+    # fetch pays the global 1.1s pacing slot, so 24 candidates floored a cold
+    # /live at ~26s; candidates are pre-filtered fresh, so 12 suffices.
     candidates = []
     for _, loc in locations.iterrows():
-        if len(candidates) >= max_locations * 2:
+        if len(candidates) >= max_locations:
             break
         if location_is_fresh(loc.get("datetime_last_utc"), cutoff) and relevant_sensors(loc):
             candidates.append(loc.to_dict())

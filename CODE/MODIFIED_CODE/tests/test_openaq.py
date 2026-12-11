@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pandas as pd
+
 from forecasting import openaq
 
 LOCATIONS_PAYLOAD = {
@@ -97,6 +99,33 @@ class TestDiskCache(unittest.TestCase):
                  mock.patch.object(openaq, "_get", side_effect=AssertionError("network must not be called")):
                 got = openaq.fetch_city_latest_table("Delhi")
             self.assertEqual(got, rows)
+
+    def test_latest_table_caps_per_location_fetches(self):
+        # Level 3.64: at most max_locations per-location fetches (each pays
+        # the 1.1s pacing slot) -- regression guard for the ~26s cold floor.
+        import threading
+        calls = []
+
+        def fake_get(path, params=None):
+            with threading.Lock():
+                calls.append(path)
+            return {}
+
+        locs = pd.DataFrame({"location_id": list(range(30)),
+                             "name": [f"Station {i}" for i in range(30)],
+                             "locality": ["Delhi"] * 30,
+                             "datetime_last_utc": ["2026-12-11T00:00:00Z"] * 30})
+        latest = [{"aqi_name": "PM2.5", "value_ugm3": 10.0, "datetime_utc": "2026-12-11T00:00:00Z"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(openaq, "CACHE_DIR", Path(tmp)), \
+                 mock.patch.object(openaq, "fetch_city_locations", return_value=locs), \
+                 mock.patch.object(openaq, "relevant_sensors", return_value=[{"sensor_id": 1}]), \
+                 mock.patch.object(openaq, "location_is_fresh", return_value=True), \
+                 mock.patch.object(openaq, "parse_latest", return_value=latest), \
+                 mock.patch.object(openaq, "_get", side_effect=fake_get):
+                rows = openaq.fetch_city_latest_table("Delhi")
+        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(rows), 12)
 
     def test_expired_disk_cache_refetches(self):
         with tempfile.TemporaryDirectory() as tmp:
