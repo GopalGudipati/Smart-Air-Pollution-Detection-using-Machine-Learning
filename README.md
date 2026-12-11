@@ -51,6 +51,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.42 — Scheduled-task hardening** | `\SmartAirPollutionWeekly` patched via task XML: `StartWhenAvailable` + `WakeToRun` + battery toggles off (verified unchanged schedule/next-run Mon 2026-12-14 07:00); `/live` OpenAQ measured-table branch verified live on Render. | Task Scheduler (machine state), `README_LEVEL342.md` |
 | **3.43 — Navigation integrity** | Dead legacy `index.html` nav links fixed on 4 pages (were 404s), friendly 404 handler (lookup page / JSON for `/api/*`), 204 favicon route; template href scan + 404 tests lock it in. | `templates/`, `app.py`, `tests/test_api.py`, `README_LEVEL343.md` |
 | **3.44 — Upload size cap** | 16 MB `MAX_CONTENT_LENGTH` + friendly 413 handler bounds upload memory on the 512 MB worker (largest legit dataset ~2.1 MB); multi-city forecast table rendering verified. | `app.py`, `tests/test_api.py`, `README_LEVEL344.md` |
+| **3.45 — Last-paths verification sweep** | Future-date CAMS lookup + past-date OpenAQ lookup verified locally; production HTML snapshot-interval, CSV export, and `/live?refresh=1` verified live. HTML OpenAQ mode degraded gracefully (shared-key 429 quota) — no code changes needed. | `README_LEVEL345.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
