@@ -34,6 +34,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.25 — Per-visitor session state** | Upload→preprocess→train flow isolated per visitor (server-side dicts keyed by signed cookie token, bounded to 8 sessions) instead of one global `STATE`; session-trained pipeline takes precedence on `/prediction`. | `app.py`, `tests/test_api.py`, `notebooks/16_session_isolation.ipynb`, `README_LEVEL325.md` |
 | **3.26 — Weekly refresh 2026-12-11** | `weekly_update.ps1` cycle: fresh OpenAQ segment (10 cities to Dec-11), extended models retrained all horizons (snapshot +24h now 404.4), blend re-evaluated (α=0.5 frozen stands); fixed broken ISO-week archive label (`2026-Www`). | `scripts/weekly_update.ps1`, `models_forecast/*_extended.joblib`, `README_LEVEL326.md` |
 | **3.27 — Submission docs regenerated** | Abstract/documentation/PPT regenerated from current metrics artifacts (57 tests, Dec-11 retrain numbers, Render/API/sessions/lookup covered; stale 3.19-era texts + one self-contradicting PPT bullet fixed). | `scripts/generate_submission_docs.py`, `DOCUMENTATION/Air-DOC_UPDATED.docx`, `PPT/Final PPT_UPDATED.pptx`, `README_LEVEL327.md` |
+| **3.28 — Level-1 prospective validation** | Extended candidate vs shipped model on a truly unseen segment (Delhi station-days, Nov–Dec 2026): candidate loses on both pre-registered metrics (acc 0.356 vs 0.464) → **not deployed**; shipped model kept. | `forecasting/level1_prospective_evaluation.py`, `models/level1_prospective_evaluation.json`, `notebooks/17_level1_prospective.ipynb`, `README_LEVEL328.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -83,6 +84,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions · 17 Level-1 prospective
     templates/  static/  models/  models_forecast/  data/
 ```

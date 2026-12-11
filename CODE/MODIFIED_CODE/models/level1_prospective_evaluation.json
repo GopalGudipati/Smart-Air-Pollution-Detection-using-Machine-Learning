@@ -1,0 +1,75 @@
+{
+  "segment": {
+    "source": "OpenAQ per-location hourly pollutants (Delhi, station_hourly_Delhi.csv.gz)",
+    "dates": [
+      "2026-11-27",
+      "2026-12-10"
+    ],
+    "locations": 30,
+    "station_day_rows": 390,
+    "measured_parameters": [
+      "PM2.5",
+      "PM10",
+      "NO2",
+      "CO",
+      "SO2",
+      "O3"
+    ],
+    "unmeasured_parameters_imputed_nan": [
+      "NO",
+      "NOx",
+      "NH3",
+      "Benzene",
+      "Toluene",
+      "Xylene"
+    ]
+  },
+  "models": {
+    "shipped": {
+      "accuracy": 0.4641025641025641,
+      "f1_macro": 0.37133765690252046,
+      "majority_baseline_accuracy": 0.517948717948718,
+      "per_class_f1": {
+        "Good": 0.0,
+        "Satisfactory": 0.6,
+        "Moderate": 0.6454545454545455,
+        "Poor": 0.40160642570281124,
+        "Very Poor": 0.4044943820224719,
+        "Severe": 0.17647058823529413
+      },
+      "per_class_support": {
+        "Good": 0.0,
+        "Satisfactory": 3.0,
+        "Moderate": 83.0,
+        "Poor": 72.0,
+        "Very Poor": 202.0,
+        "Severe": 30.0
+      }
+    },
+    "extended_candidate": {
+      "accuracy": 0.3564102564102564,
+      "f1_macro": 0.3139705803055555,
+      "majority_baseline_accuracy": 0.517948717948718,
+      "per_class_f1": {
+        "Good": 0.0,
+        "Satisfactory": 0.6,
+        "Moderate": 0.5472636815920398,
+        "Poor": 0.3713355048859935,
+        "Very Poor": 0.18340611353711792,
+        "Severe": 0.18181818181818182
+      },
+      "per_class_support": {
+        "Good": 0.0,
+        "Satisfactory": 3.0,
+        "Moderate": 83.0,
+        "Poor": 72.0,
+        "Very Poor": 202.0,
+        "Severe": 30.0
+      }
+    }
+  },
+  "agreement_rate": 0.841025641025641,
+  "decision_rule": "Deploy candidate only if prospective accuracy AND macro-F1 both beat shipped by >= 0.02 (fixed before seeing results).",
+  "verdict": "keep_shipped_model",
+  "caveats": "Delhi only; station-days within a date are correlated (effective n < rows); one winter fortnight; 6 of 12 pollutants measured (rest median-imputed by each pipeline identically); CO unit inferred by magnitude with ug->mg guard."
+}
