@@ -126,17 +126,21 @@ What was fixed vs. the original TK123941 code:
   preference with live OS-change handling, CSS-span toggle labels driven by
   data-theme-mode (no flash), theme-color metas following the resolved
   theme, map basemap swaps on toggle clicks and OS changes alike.
+- Level 3.80: CSP script nonces -- per-request nonce (before_request +
+  context processor) on all three inline scripts; script-src drops
+  'unsafe-inline' (style-src keeps it for Leaflet inline styles).
 """
 import gzip
 import json
 import os
+import secrets
 import time
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, Response, jsonify, render_template, request, url_for
+from flask import Flask, Response, g, jsonify, render_template, request, url_for
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
 from ml_pipeline import FEATURES, NUMERIC_FEATURES
@@ -155,16 +159,26 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.79"
+LEVEL_VERSION = "3.80"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
 
 
+@webapp.before_request
+def _set_csp_nonce():
+    """Level 3.80: per-request CSP nonce for inline scripts (see _security_headers)."""
+    g.csp_nonce = secrets.token_hex(16)
+
+
 @webapp.context_processor
 def _inject_asset_version():
-    """Level 3.60: ?v=<level> cache-busting for static assets (see base.html)."""
-    return {"asset_version": LEVEL_VERSION}
+    """Level 3.60: ?v=<level> cache-busting for static assets (see base.html).
+    Level 3.80: also exposes the request's CSP nonce to inline scripts."""
+    nonce = getattr(g, "csp_nonce", None)
+    if not nonce:
+        nonce = g.csp_nonce = secrets.token_hex(16)
+    return {"asset_version": LEVEL_VERSION, "nonce": nonce}
 
 
 def _load_cached_model(path):
@@ -236,7 +250,9 @@ def _security_headers(response):
     """Level 3.23 hardening: clickjacking/MIME-sniffing/referrer leaks + a CSP that
     allows exactly what the templates load (Leaflet + Esri tiles on /live, inline
     scripts/styles; Google Fonts hosts dropped at 3.63 -- no template uses webfonts,
-    fonts are the system stack). HSTS added on HTTPS deployments (3.63)."""
+    fonts are the system stack). HSTS added on HTTPS deployments (3.63).
+    script-src carries a per-request nonce since 3.80 (no unsafe-inline for
+    scripts; style-src keeps it for Leaflet's inline styles)."""
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -244,7 +260,7 @@ def _security_headers(response):
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+        f"script-src 'self' 'nonce-{getattr(g, 'csp_nonce', '')}' https://unpkg.com; "
         "style-src 'self' 'unsafe-inline' https://unpkg.com; "
         "font-src 'self'; "
         "img-src 'self' data: https://unpkg.com https://server.arcgisonline.com; "

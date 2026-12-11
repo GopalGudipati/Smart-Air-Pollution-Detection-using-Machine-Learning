@@ -8,7 +8,7 @@
   <meta id="themeColorLight" name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
   <meta id="themeColorDark" name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1520">
   <title>{% block title %}Smart Air Pollution Detector{% endblock %}</title>
-  <script>
+  <script nonce="{{ nonce }}">
     /* Level 3.55 theme init, extended at 3.79 to three-way Light/Dark/Auto:
        stored 'light'/'dark' wins; anything else (incl. absent) follows the OS.
        Sets data-theme (resolved) + data-theme-mode (preference) pre-paint. */
@@ -52,7 +52,7 @@
   </div>
 </footer>
 {% block scripts %}{% endblock %}
-<script>
+<script nonce="{{ nonce }}">
   /* Level 3.79: three-way theme toggle (Light -> Dark -> Auto, persisted).
      Visible label is CSS-driven by data-theme-mode spans (no flash, correct
      even before this script runs); aria-pressed no longer applies (3-state).

@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.79")
+            self.assertEqual(body["level"], "3.80")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -55,6 +55,21 @@ class TestHealthz(unittest.TestCase):
         # Level 3.77: HTML pages are private/no-cache (per-request results),
         # while /healthz above keeps the stricter no-store.
         self.assertEqual(CLIENT.get("/").headers.get("Cache-Control"), "private, no-cache")
+
+    def test_csp_script_nonce(self):
+        # Level 3.80: script-src uses a per-request nonce (no unsafe-inline);
+        # every inline script tag carries that same nonce; styles keep it.
+        resp = CLIENT.get("/")
+        csp = resp.headers.get("Content-Security-Policy", "")
+        m = re.search(r"'nonce-([0-9a-f]+)'", csp)
+        self.assertIsNotNone(m)
+        script_src = next(s for s in csp.split(";") if s.strip().startswith("script-src"))
+        self.assertNotIn("unsafe-inline", script_src)
+        style_src = next(s for s in csp.split(";") if s.strip().startswith("style-src"))
+        self.assertIn("unsafe-inline", style_src)  # Leaflet inline styles still need it
+        body_nonces = re.findall(r'<script nonce="([^"]+)"', resp.data.decode("utf-8", "replace"))
+        self.assertGreaterEqual(len(body_nonces), 2)
+        self.assertTrue(all(n == m.group(1) for n in body_nonces))
 
     def test_csp_fonts_removed_and_hsts_gate(self):
         # Level 3.63: no template loads webfonts (system stack since 3.54),
@@ -432,7 +447,10 @@ class TestRouteSweep(unittest.TestCase):
         gz = CLIENT.get("/", headers={"Accept-Encoding": "gzip"})
         self.assertEqual(gz.headers.get("Content-Encoding"), "gzip")
         self.assertIn("Accept-Encoding", gz.headers.get("Vary", ""))
-        self.assertEqual(gzip.decompress(gz.data), plain.data)
+        # Nonces are per-request (3.80), so compare with nonce values normalized.
+        def strip(b):
+            return re.sub(rb'nonce="[^"]+"', b'nonce="X"', b)
+        self.assertEqual(strip(gzip.decompress(gz.data)), strip(plain.data))
         self.assertLess(len(gz.data), len(plain.data) // 2)
         # Static files arrive as passthrough file iterators and must compress too.
         css_plain = CLIENT.get("/static/css/app.css")
