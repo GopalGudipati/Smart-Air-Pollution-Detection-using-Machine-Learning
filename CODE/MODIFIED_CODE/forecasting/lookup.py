@@ -30,6 +30,7 @@ import pandas as pd
 from aqi import CATEGORIES, HEALTH_ADVISORY, compute_aqi
 from forecasting import live as live_mod
 from forecasting import openaq as openaq_mod
+from forecasting.aqi_us import compute_us_aqi
 from forecasting.cities import CITY_COORDS
 from forecasting.data import fetch_weather_city, fetch_weather_coords
 from forecasting.geo import resolve_place
@@ -297,7 +298,7 @@ def _level1_predict(city, date_obj, medians_ug):
         return None
 
 
-def _result_from_fetched(city_label, date_obj, fetched, weather):
+def _result_from_fetched(city_label, date_obj, fetched, weather, include_us=False):
     """NAQI + ML + display assembly shared by build_lookup (India) and
     build_lookup_global (worldwide) since Level 3.85."""
     medians_ug = fetched["medians_ug"]
@@ -313,7 +314,7 @@ def _result_from_fetched(city_label, date_obj, fetched, weather):
                 display.append((name, round(medians_ug[name] / 1000.0, 2), "mg/m³"))
             else:
                 display.append((name, round(medians_ug[name], 1), "µg/m³"))
-    return {
+    result = {
         "city": city_label, "date": date_obj.isoformat(),
         "source": fetched["source"], "source_label": fetched["label"],
         "stations_reporting": fetched["stations_reporting"], "hours": fetched["hours"],
@@ -324,6 +325,10 @@ def _result_from_fetched(city_label, date_obj, fetched, weather):
         "pollutants": display,
         "weather": weather,
     }
+    if include_us:  # Level 3.91: worldwide results also carry the US EPA AQI
+        us_aqi, us_category, us_dominant = compute_us_aqi(medians_ug)
+        result["us_aqi"], result["us_category"], result["us_dominant"] = us_aqi, us_category, us_dominant
+    return result
 
 
 def build_lookup(city, date_str):
@@ -430,7 +435,7 @@ def build_lookup_global(place_query, date_str):
         finally:
             weather_pool.shutdown(wait=False)
     display_name = f"{place['name']}, {place['country']}" if place.get("country") else place["name"]
-    result = _result_from_fetched(display_name, date_obj, fetched, weather)
+    result = _result_from_fetched(display_name, date_obj, fetched, weather, include_us=True)
     result["is_global"] = True
     result["place"] = place
     if fetched.get("nearest_m") is not None:

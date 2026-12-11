@@ -97,6 +97,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.88 — Place marker on dashboard map** | The geocoded place joins the overview map with its live PM2.5/temp popup and fitBounds spans it (London pin + clustered Indian cities verified by screenshot). | `app.py`, `README_LEVEL388.md` |
 | **3.89 — Friendly OpenAQ auth error + weekly pre-flight** | Dashboard OpenAQ failures with 401/403 now show "key rejected / quota exhausted — check OPENAQ_API_KEY" instead of a raw HTTP error (key is currently 401ing). Pre-flight for tomorrow's first unattended weekly run: script parses clean, venv present, task Ready for Mon 2026-12-14 07:00. | `app.py`, `README_LEVEL389.md` |
 | **3.90 — Global IDW location cap** | Worldwide OpenAQ lookup fetches only the 4 nearest locations (far stations carry negligible 1/d² weight), halving worst-case paced-fetch latency vs the 8-location median path. Key still 401 at ship time — measured path unit-proven, CAMS fallback live. | `forecasting/lookup.py`, `README_LEVEL390.md` |
+| **3.91 — US EPA AQI on worldwide results** | New `aqi_us` module: EPA AQI from daily medians with the verified May-2024 PM2.5 breakpoints, EPA truncation rules, and µg/m³→ppm/ppb conversions — shown alongside NAQI on global lookups (London live: NAQI 44 vs US AQI 38). | `forecasting/aqi_us.py`, `forecasting/lookup.py`, `README_LEVEL391.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`

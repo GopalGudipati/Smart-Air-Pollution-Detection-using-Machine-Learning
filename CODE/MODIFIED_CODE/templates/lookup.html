@@ -69,6 +69,10 @@
      <strong>{{ result.ml_category }}</strong>
      {% if result.ml_agrees %} — agrees with the computed NAQI.{% else %} — differs from the computed NAQI (model excludes PM2.5 by design).{% endif %}</p>
   {% endif %}
+  {% if result.us_aqi is defined and result.us_aqi is not none %}
+  <p>US EPA AQI: <strong>{{ result.us_aqi }}</strong> &mdash; {{ result.us_category }}
+     (dominant {{ result.us_dominant }}; from daily medians, indicative).</p>
+  {% endif %}
 </div>
 
 <div class="card">

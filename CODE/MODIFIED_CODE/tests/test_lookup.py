@@ -171,6 +171,9 @@ class TestGlobalLookup(unittest.TestCase):
         self.assertEqual(result["nearest_station_m"], 250)
         self.assertEqual(result["weather"]["temp_c"], 9.0)
         self.assertEqual(result["source"], "openaq_global")
+        # Level 3.91: PM2.5 45 µg/m³ -> US EPA 124 (Unhealthy for Sensitive Groups)
+        self.assertEqual(result["us_aqi"], 124)
+        self.assertEqual(result["us_category"], "Unhealthy for Sensitive Groups")
 
     def test_global_openaq_caps_locations_for_idw(self):
         # Level 3.90: global path fetches sensors for at most 4 locations
