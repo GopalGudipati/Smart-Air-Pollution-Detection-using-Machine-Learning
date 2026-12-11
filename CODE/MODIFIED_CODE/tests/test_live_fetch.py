@@ -90,7 +90,7 @@ class TestFetchCityLiveParallel(unittest.TestCase):
         seen = []
 
         def fake_fetch(url, timeout=60):
-            seen.append((threading.get_ident(), "air" if "air-quality" in url else "weather"))
+            seen.append((threading.get_ident(), "air" if "air-quality" in url else "weather", timeout))
             time.sleep(0.05)
             return air if "air-quality" in url else weather
 
@@ -100,8 +100,9 @@ class TestFetchCityLiveParallel(unittest.TestCase):
         self.assertEqual(result["weather_current"]["temperature_2m"], 25.0)
         self.assertEqual(result["aq_current"]["pm2_5"], 42.0)
         self.assertEqual(len(result["hourly"]), 1)
-        self.assertGreaterEqual(len({ident for ident, _ in seen}), 2)
-        self.assertEqual({kind for _, kind in seen}, {"weather", "air"})
+        self.assertGreaterEqual(len({ident for ident, _, _t in seen}), 2)
+        self.assertEqual({kind for _, kind, _t in seen}, {"weather", "air"})
+        self.assertEqual({t for _, _, t in seen}, {15})  # Level 3.81 bounded timeout
 
     def test_weather_error_surfaces_first(self):
         _, air = _city_payloads()

@@ -156,7 +156,7 @@ def snapshot_daily_city_pollutants(snapshot_df, cities):
 # ------------------------------------------------------------------ live CAMS
 def _fetch_openmeteo_hourly(base_url, params):
     url = base_url + "?" + urllib.parse.urlencode(params)
-    payload = live_mod._fetch_json(url, timeout=90)
+    payload = live_mod._fetch_json(url, timeout=20)  # Level 3.81: was 90s (proxy/worker budget)
     hourly = payload.get("hourly", {})
     df = pd.DataFrame(hourly)
     if "time" not in df.columns:

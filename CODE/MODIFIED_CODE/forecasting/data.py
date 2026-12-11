@@ -83,7 +83,7 @@ def fetch_weather_city(city, start_date, end_date, retries=2):
     url = "https://archive-api.open-meteo.com/v1/archive?" + urllib.parse.urlencode(params)
     for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(url, timeout=120) as response:
+            with urllib.request.urlopen(url, timeout=15) as response:  # 3.81: was 120s; request-path payloads are week-scale
                 payload = json.load(response)
             break
         except Exception:

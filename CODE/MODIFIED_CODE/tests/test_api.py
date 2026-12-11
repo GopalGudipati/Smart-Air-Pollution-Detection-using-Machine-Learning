@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.80")
+            self.assertEqual(body["level"], "3.81")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -636,6 +636,19 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn(".chart-panel", print_block)
         self.assertIn(".card:has(#map)", print_block)
         self.assertIn("break-inside: avoid", print_block)
+
+    def test_upstream_timeouts_bounded_and_forced_colors(self):
+        # Level 3.81: request-path Open-Meteo timeouts are 15-20s (not 60-120s);
+        # forced-colors media block present for Windows High Contrast users.
+        live_src = (app_module.BASE_DIR / "forecasting" / "live.py").read_text(encoding="utf-8")
+        self.assertIn("pool.submit(_fetch_json, weather_url, 15)", live_src)
+        lf_src = (app_module.BASE_DIR / "forecasting" / "live_forecast.py").read_text(encoding="utf-8")
+        self.assertIn('_fetch_json(url, timeout=20)', lf_src)
+        data_src = (app_module.BASE_DIR / "forecasting" / "data.py").read_text(encoding="utf-8")
+        self.assertIn("timeout=15", data_src)
+        self.assertNotIn("timeout=120", data_src)
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("@media (forced-colors: active)", css)
 
     def test_no_legacy_static_assets(self):
         # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)

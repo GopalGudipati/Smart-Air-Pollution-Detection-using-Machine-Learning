@@ -491,3 +491,11 @@ img.leaflet-marker-icon.leaflet-interactive {
   :root[data-theme="dark"] .chart-axis { fill: #333333; }
   :root[data-theme="dark"] .chart-title { fill: #000000; }
 }
+
+/* ---------- Level 3.81 forced colors (Windows High Contrast) ---------- */
+@media (forced-colors: active) {
+  .card, .btn, .chip, .table-wrap { border: 1px solid CanvasText; }
+  .aqi-meter { border: 1px solid CanvasText; }
+  .chart-panel { fill: Canvas; }
+  .chart-grid { stroke: CanvasText; }
+}

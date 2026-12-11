@@ -115,8 +115,11 @@ def fetch_city_live(city, forecast_days=7):
     # Level 3.73: fetch the independent weather/AQ pair concurrently (error
     # precedence unchanged: the weather result/exception surfaces first).
     with ThreadPoolExecutor(max_workers=2) as pool:
-        weather_future = pool.submit(_fetch_json, weather_url)
-        air_future = pool.submit(_fetch_json, air_url)
+        # Level 3.81: 15s per attempt (was default 60s) so a hung upstream
+        # degrades to the graceful error path instead of stalling the worker
+        # past proxy timeouts (3 attempts + <=3s waits ~= 48s worst case).
+        weather_future = pool.submit(_fetch_json, weather_url, 15)
+        air_future = pool.submit(_fetch_json, air_url, 15)
         weather = weather_future.result()
         air = air_future.result()
 
