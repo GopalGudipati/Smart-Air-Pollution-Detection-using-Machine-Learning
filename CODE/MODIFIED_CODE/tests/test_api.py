@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.56")
+            self.assertEqual(body["level"], "3.57")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -445,6 +445,20 @@ class TestRouteSweep(unittest.TestCase):
 
     def test_favicon_204(self):
         self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
+
+    def test_a11y_fixes_present(self):
+        # Level 3.57 Lighthouse fixes: btn contrast vars, prose-link underline,
+        # solid focus outline, Leaflet hit areas; toggle name set by JS sync().
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("--btn-bg: #155e75", css)
+        self.assertIn("--btn-bg: #0369a1", css)
+        self.assertIn("background: var(--btn-bg)", css)
+        self.assertIn("p a:not(.btn)", css)
+        self.assertIn(".leaflet-marker-icon.leaflet-interactive", css)
+        self.assertIn("outline: 3px solid var(--accent)", css)
+        base = (app_module.BASE_DIR / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertNotIn('aria-label="Toggle dark mode"', base)
+        self.assertIn("toggle dark mode", base)
 
     def test_home_top_cities_strip(self):
         # Level 3.56: homepage hero carries snapshot top/bottom city chips.

@@ -12,6 +12,8 @@
   --accent: #0e7490;
   --accent-dark: #155e75;
   --accent-soft: #e0f2f7;
+  --btn-bg: #155e75;    /* white-on-button contrast 7.27:1 (Level 3.57 a11y) */
+  --btn-hover: #0c4a6e; /* 9.46:1 */
   --link: #0e7490;
   --warn: #b45309;
   --warn-bg: #fef3c7;
@@ -35,6 +37,8 @@
   --accent: #0284c7;
   --accent-dark: #38bdf8;
   --accent-soft: #16323f;
+  --btn-bg: #0369a1;    /* white-on-button contrast 5.93:1; --accent #0284c7 was 4.10:1 (fail) */
+  --btn-hover: #075985; /* 7.56:1; --accent-dark #38bdf8 with white text was 2.14:1 */
   --link: #7dd3fc;
   --warn: #fbbf24;
   --warn-bg: #3a2c12;
@@ -79,9 +83,11 @@ body {
 
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Level 3.57 (WCAG 1.4.1): links inside prose must not rely on colour alone. */
+p a:not(.btn) { text-decoration: underline; text-underline-offset: 0.18em; }
 
 :focus-visible {
-  outline: 3px solid rgba(14, 116, 144, 0.45);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -90,7 +96,7 @@ a:hover { text-decoration: underline; }
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--accent-dark);
+  background: var(--btn-bg);
   color: #fff;
   padding: 8px 14px;
   z-index: 50;
@@ -243,13 +249,13 @@ select { max-width: 100%; }
   font-weight: 600;
   padding: 9px 18px;
   border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
+  border: 1px solid var(--btn-bg);
+  background: var(--btn-bg);
   color: #fff;
   cursor: pointer;
   min-height: 40px;
 }
-.btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
 .btn-ghost {
   background: transparent;
   color: var(--link);
@@ -365,6 +371,19 @@ svg.chart { max-width: 100%; height: auto; }
 tbody tr:nth-child(even) { background: #f8fafc; }
 :root[data-theme="dark"] tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
 .btn, select, input { transition: border-color 0.15s ease, background-color 0.15s ease; }
+
+/* ---------- Level 3.57 a11y: Leaflet map targets + attribution ---------- */
+/* Default marker icon is 25x41px; transparent padding enlarges the hit box to
+   45x61px without moving the pin tip (compensate Leaflet's inline anchor
+   margins -12/-41 by the 10px padding). */
+.leaflet-marker-icon.leaflet-interactive {
+  box-sizing: content-box;
+  /* !important: leaflet.css (cross-origin, loaded after app.css) resets padding. */
+  padding: 10px !important;
+  margin-left: -22px !important;
+  margin-top: -51px !important;
+}
+.leaflet-control-attribution a { text-decoration: underline !important; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {

@@ -43,6 +43,10 @@ What was fixed vs. the original TK123941 code:
   chart class overrides.
 - Level 3.56: home top-cities snapshot strip, AQI severity meters on result
   cards, category-accent borders, zebra tables (UI polish pass).
+- Level 3.57: Lighthouse a11y fixes on the rewritten UI -- button contrast
+  variables (dark primary was 4.10:1, hover 2.14:1), in-prose link underlines,
+  theme-toggle accessible name contains its visible label, enlarged Leaflet
+  marker hit areas, solid focus outline.
 """
 import json
 import os
@@ -87,7 +91,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.56"
+LEVEL_VERSION = "3.57"
 
 
 def _load_cached_model(path):
