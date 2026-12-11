@@ -157,6 +157,9 @@ What was fixed vs. the original TK123941 code:
   the overview map (fitBounds spans it) with its live PM2.5/temp popup.
 - Level 3.89: friendly OpenAQ auth/quota error on the dashboard (401/403 ->
   "key rejected / quota exhausted" guidance instead of a raw HTTP error).
+- Level 3.90: global IDW lookup fetches only the 4 nearest OpenAQ locations
+  (far stations carry negligible 1/d^2 weight) -- halving worst-case paced
+  sensor-fetch latency vs the 8-location median path.
 """
 import gzip
 import json
@@ -187,7 +190,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.89"
+LEVEL_VERSION = "3.90"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

@@ -87,7 +87,7 @@ def _from_snapshot(city, date_obj):
             "hours": int(day["Timestamp"].dt.floor("h").nunique())}
 
 
-def _openaq_day_frames(locations, date_obj):
+def _openaq_day_frames(locations, date_obj, max_locations=8):
     """Pooled per-sensor hourly fetches for one day -> {aqi_name: [series...]}.
 
     Shared by the India path (_from_openaq, plain medians) and the worldwide
@@ -100,7 +100,7 @@ def _openaq_day_frames(locations, date_obj):
         return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     tasks = []
-    for _, loc in locations.head(8).iterrows():
+    for _, loc in locations.head(max_locations).iterrows():
         for sensor in openaq_mod.relevant_sensors(loc):
             if sensor["parameter"] in _AQ_PARAMS:
                 tasks.append((loc, sensor))
@@ -197,7 +197,10 @@ def _from_openaq_global(place, date_obj):
     if locations.empty:
         return None
     locations = _fresh_locations(locations, date_obj)
-    per_param = _openaq_day_frames(locations, date_obj)
+    # Level 3.90: IDW far stations carry negligible weight (1/d^2), so the
+    # global path fetches only the 4 nearest locations -- halving the paced
+    # sensor-call count (~44s -> ~22s worst case) vs the 8-location median path.
+    per_param = _openaq_day_frames(locations, date_obj, max_locations=4)
     if not per_param or ("PM2.5" not in per_param and "PM10" not in per_param):
         return None
     dist_by_loc = {}

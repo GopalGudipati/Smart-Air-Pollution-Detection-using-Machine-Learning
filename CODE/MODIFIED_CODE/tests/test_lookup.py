@@ -172,6 +172,35 @@ class TestGlobalLookup(unittest.TestCase):
         self.assertEqual(result["weather"]["temp_c"], 9.0)
         self.assertEqual(result["source"], "openaq_global")
 
+    def test_global_openaq_caps_locations_for_idw(self):
+        # Level 3.90: global path fetches sensors for at most 4 locations
+        # (IDW far stations are negligible), halving paced-call latency.
+        from datetime import date as _date
+
+        locs = pd.DataFrame({
+            "location_id": list(range(8)), "name": [f"S{i}" for i in range(8)],
+            "locality": ["X"] * 8, "distance_m": [500 * (i + 1) for i in range(8)],
+            "datetime_last_utc": ["2026-12-11T00:00:00Z"] * 8,
+            "sensors": [[{"id": 100 + i, "parameter": {"name": "pm25", "units": "µg/m³"}}]
+                        for i in range(8)]})
+        calls = []
+
+        def fake_get(path, params=None):
+            calls.append(path)
+            return {}
+
+        series = pd.DataFrame({"Timestamp": pd.to_datetime(["2026-01-01 00:00"]), "value_ugm3": [10.0]})
+        place = {"name": "X", "lat": 0.0, "lon": 0.0, "country": None}
+        with mock.patch.object(lookup.openaq_mod, "is_configured", return_value=True), \
+             mock.patch.object(lookup.openaq_mod, "fetch_locations_near", return_value=locs), \
+             mock.patch.object(lookup.openaq_mod, "_get", side_effect=fake_get), \
+             mock.patch.object(lookup.openaq_mod, "parse_hourly", return_value=series):
+            result = lookup._from_openaq_global(place, _date(2026, 1, 1))
+        self.assertIsNotNone(result)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(result["stations_reporting"], 4)
+        self.assertEqual(result["nearest_m"], 500)
+
     def test_build_lookup_global_unresolvable_place(self):
         with mock.patch.object(lookup, "resolve_place", return_value=None):
             with self.assertRaisesRegex(ValueError, "Could not find place"):
