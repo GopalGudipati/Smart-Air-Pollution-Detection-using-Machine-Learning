@@ -1,0 +1,45 @@
+name: docker-build
+
+# Level 3.32: build the production Docker image and smoke-test it on every push/PR,
+# so a broken Dockerfile/requirements fails here instead of on Render (deploy target).
+# Mirrors the local verification: /healthz (lightweight probe) + one real forecast
+# (loads base models + hourly dataset inside the container).
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t smart-air-pollution:ci ./CODE/MODIFIED_CODE
+      - name: Smoke test /healthz
+        run: |
+          docker run -d --name smoke -p 5000:5000 -e FLASK_DEBUG=0 smart-air-pollution:ci
+          ok=""
+          for i in $(seq 1 36); do
+            if curl -fs --max-time 30 http://127.0.0.1:5000/healthz -o /tmp/healthz.json; then ok=1; break; fi
+            sleep 5
+          done
+          cat /tmp/healthz.json || true
+          docker logs smoke || true
+          docker rm -f smoke || true
+          test -n "$ok"
+          grep -q '"level"' /tmp/healthz.json
+      - name: Smoke test forecast API (dataset mode loads models/data)
+        run: |
+          docker run -d --name smoke2 -p 5000:5000 -e FLASK_DEBUG=0 smart-air-pollution:ci
+          ok=""
+          for i in $(seq 1 36); do
+            if curl -fs --max-time 180 "http://127.0.0.1:5000/api/v1/forecast?city=Delhi&horizon=24&mode=dataset" -o /tmp/fc.json; then ok=1; break; fi
+            sleep 5
+          done
+          cat /tmp/fc.json || true
+          docker logs smoke2 || true
+          docker rm -f smoke2 || true
+          test -n "$ok"
+          grep -q '"predicted_aqi"' /tmp/fc.json
+          grep -q '"predicted_category"' /tmp/fc.json

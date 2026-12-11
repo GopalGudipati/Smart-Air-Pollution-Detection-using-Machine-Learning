@@ -151,7 +151,7 @@ def build_documents(tmp: Path):
     )
     p(
         abstract,
-        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Levels 3.5-3.31 add measured/live forecast origins, extended retrains with a weekly measured-data refresh cycle, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), calibrated 80% prediction intervals (coverage 69-82% across horizons on future segments), a location+date lookup, a public Render deployment served through a JSON API with per-visitor session isolation. All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
+        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Levels 3.5-3.32 add measured/live forecast origins, extended retrains with a weekly measured-data refresh cycle, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), calibrated 80% prediction intervals (coverage 69-82% across horizons on future segments), a location+date lookup, a public Render deployment served through a JSON API with per-visitor session isolation. All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
     )
     p(
         abstract,
@@ -164,7 +164,7 @@ def build_documents(tmp: Path):
     doc = Document()
     t = doc.add_heading("A SMART AIR POLLUTION DETECTOR USING MACHINE LEARNING", level=0)
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.31 (2026)")
+    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.32 (2026)")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p(
         doc,
@@ -244,7 +244,7 @@ def build_documents(tmp: Path):
                 "Open-Meteo APIs (labelled model) + CPCB 15-min snapshot (measured), 30-min cache",
             ],
             [
-                "3.5-3.31",
+                "3.5-3.32",
                 "Measured/live origins, extended retrains (weekly refresh), OpenAQ live stations, 50% persistence blending, 80% intervals (all horizons), Docker+CI, location+date lookup, JSON API, per-visitor sessions, public Render deployment",
                 "Snapshot/OpenAQ segments as future holdouts; α=0.5 blend; q10/q90 CatBoost; Gunicorn; Render Blueprint; GitHub Actions; weekly_update.ps1",
             ],
@@ -335,7 +335,7 @@ def build_documents(tmp: Path):
                 "Application",
                 "Flask app (app.py): /prediction, /forecast (+chart, multi-city, CSV export), /live (map+chart+snapshot), /lookup (city+date lookup), JSON API /api/v1/* + /healthz probe; per-visitor session state for uploads",
             ],
-            ["Deployment", "Dockerfile (Gunicorn 1 worker x 8 threads), GitHub Actions lint+tests, live Render deployment (smart-air-pollution-detection.onrender.com) via render.yaml Blueprint; Fly.io config provided"],
+            ["Deployment", "Dockerfile (Gunicorn 1 worker x 8 threads), GitHub Actions lint+tests+Docker build smoke, live Render deployment (smart-air-pollution-detection.onrender.com) via render.yaml Blueprint; Fly.io config provided"],
         ],
     )
     h(doc, "5.2 Input/output design", 2)
@@ -447,7 +447,7 @@ def build_documents(tmp: Path):
     h(doc, "8. System study and testing", 1)
     p(
         doc,
-        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, chart rendering, the JSON API (health/cities/predict/lookup/forecast), and per-visitor session isolation. GitHub Actions runs Ruff lint + unit tests on every push (.github/workflows/tests.yml). Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
+        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, chart rendering, the JSON API (health/cities/predict/lookup/forecast), and per-visitor session isolation. GitHub Actions runs Ruff lint + unit tests on every push (.github/workflows/tests.yml), and a separate Docker workflow (.github/workflows/docker.yml) builds the production image and smoke-tests /healthz plus a real forecast API call inside the container. Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
     )
     h(doc, "8.1 Feasibility", 2)
     p(
@@ -564,7 +564,7 @@ def build_documents(tmp: Path):
     para2 = tf.add_paragraph()
     para2.alignment = PP_ALIGN.CENTER
     run2 = para2.add_run()
-    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.31 (Updated)"
+    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.32 (Updated)"
     run2.font.size = PPt(22)
     run2.font.color.rgb = ORANGE
     tx2 = slide.shapes.add_textbox(Inches(0.8), Inches(5.4), Inches(11.7), Inches(1.2))
@@ -600,7 +600,7 @@ def build_documents(tmp: Path):
             "Level 1 Detection: NAQI categories from measured pollutants (PM2.5 excluded from features).",
             "Level 2 Forecasting: CPCB hourly AQI (2017-2023) + ERA5 weather, +1h/+24h/+72h/+168h.",
             "Level 3 Live dashboard: Open-Meteo/CAMS (labelled model) + measured CPCB snapshot + OpenAQ stations.",
-            "Levels 3.5-3.31: future holdouts, extended retrains + weekly refresh, 50% persistence blending, calibrated intervals (all horizons), Docker + CI, city+date lookup, JSON API, per-visitor sessions, live Render deployment.",
+            "Levels 3.5-3.32: future holdouts, extended retrains + weekly refresh, 50% persistence blending, calibrated intervals (all horizons), Docker + CI, city+date lookup, JSON API, per-visitor sessions, live Render deployment.",
         ],
     )
     add_slide(
@@ -680,7 +680,7 @@ def build_documents(tmp: Path):
         [
             "Flask app + saved sklearn pipelines; features engineered leakage-free in forecasting/.",
             f"{n_tests} unit tests (NAQI, features, blend, intervals, OpenAQ parsing) - all passing locally.",
-            "GitHub Actions CI green on every level push (verified via API); Docker+Gunicorn image verified in-container.",
+            "GitHub Actions CI (lint + tests + Docker build smoke on every push); Docker+Gunicorn image verified in-container and live on Render.",
             "Public deployment on Render (smart-air-pollution-detection.onrender.com) with /healthz probe; weekly automation script: ingest -> retrain -> blend re-evaluation -> tests -> optional push.",
         ],
     )
@@ -715,7 +715,7 @@ def build_documents(tmp: Path):
             "Base paper: IJETT 59(4), May 2018 (included in BASE PAPER/).",
             "CPCB: airquality.cpcb.gov.in · Vonter/india-cpcb-aqi (ODbL) · OpenAQ v3 docs · Open-Meteo APIs.",
             "Repository: github.com/GOPAL715/Smart-Air-Pollution-Detection-using-Machine-Learning",
-            "README_LEVEL*.md per-level reports (Levels 1-3.31) document every phase with verified numbers; live app: smart-air-pollution-detection.onrender.com.",
+            "README_LEVEL*.md per-level reports (Levels 1-3.32) document every phase with verified numbers; live app: smart-air-pollution-detection.onrender.com.",
         ],
     )
 
