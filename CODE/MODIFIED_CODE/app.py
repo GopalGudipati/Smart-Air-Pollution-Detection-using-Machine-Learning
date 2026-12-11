@@ -56,6 +56,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.60: static-asset cache-busting (?v=LEVEL_VERSION via context
   processor -- unversioned app.css was cached 12h across deploys); Leaflet
   JS deferred (init on DOMContentLoaded) + preconnect to the Esri tile host.
+- Level 3.61: live-map pins clustered (MarkerCluster, plain-marker fallback)
+  -- overlapping dense-cluster hit boxes were the last Lighthouse target-size
+  failure on /live; pin hit-area CSS scoped to img markers, 44px cluster badges.
 """
 import json
 import os
@@ -100,7 +103,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.60"
+LEVEL_VERSION = "3.61"
 
 
 @webapp.context_processor

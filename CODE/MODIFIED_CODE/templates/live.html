@@ -3,6 +3,7 @@
 {% block meta_description %}Live air-quality dashboard: Open-Meteo weather, CAMS model air quality, OpenAQ measured stations and CPCB snapshot NAQI for Indian cities.{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="preconnect" href="https://server.arcgisonline.com">
 {% endblock %}
 {% block content %}
@@ -153,6 +154,7 @@
 
 {% block scripts %}
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
   const cities = {{ map_cities|tojson }};
   /* Level 3.60: deferred Leaflet executes before DOMContentLoaded, so init there. */
@@ -166,14 +168,24 @@
     const esriBase = darkTiles ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base';
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + esriBase + '/MapServer/tile/{z}/{y}/{x}',
       { attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors', maxZoom: 18 }).addTo(map);
+    /* Level 3.61: cluster dense pins (overlapping 45px hit boxes at India zoom
+       were the last Lighthouse target-size failure); plain markers if the
+       plugin CDN fails. Cluster badges are 44px theme-accented divIcons. */
+    const markers = window.L.markerClusterGroup ? L.markerClusterGroup({
+      maxClusterRadius: 54,
+      iconCreateFunction: function (cluster) {
+        return L.divIcon({ html: String(cluster.getChildCount()), className: 'map-cluster', iconSize: [44, 44] });
+      }
+    }) : L.layerGroup();
     const points = [];
     cities.forEach(c => {
       if (c.lat === null || c.lat === undefined) return;
       points.push([c.lat, c.lon]);
-      L.marker([c.lat, c.lon]).addTo(map)
+      markers.addLayer(L.marker([c.lat, c.lon])
         .bindPopup('<b>' + c.city + '</b><br>CAMS PM2.5: ' + (c.pm2_5_cams ?? '-') +
-                   ' µg/m³<br>Temp: ' + (c.temp_c ?? '-') + ' °C<br>Humidity: ' + (c.humidity_pct ?? '-') + ' %');
+                   ' µg/m³<br>Temp: ' + (c.temp_c ?? '-') + ' °C<br>Humidity: ' + (c.humidity_pct ?? '-') + ' %'));
     });
+    map.addLayer(markers);
     if (points.length > 1) { map.fitBounds(points, { padding: [24, 24] }); }
   }
   });

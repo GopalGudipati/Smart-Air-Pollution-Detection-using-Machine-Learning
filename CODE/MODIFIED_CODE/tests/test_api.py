@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.60")
+            self.assertEqual(body["level"], "3.61")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -505,6 +505,19 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn('<link rel="preconnect" href="https://server.arcgisonline.com">', live)
         self.assertIn('<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">', live)
         self.assertIn("addEventListener('DOMContentLoaded'", live)
+
+    def test_live_map_clustering(self):
+        # Level 3.61: dense pins cluster (no overlapping hit boxes); plain
+        # layerGroup fallback if the plugin fails; pin CSS img-scoped so
+        # cluster divIcons keep their own 44px anchor.
+        live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
+        self.assertIn("leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js", live)
+        self.assertIn("markerClusterGroup", live)
+        self.assertIn("L.layerGroup()", live)
+        self.assertIn("map-cluster", live)
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("img.leaflet-marker-icon.leaflet-interactive", css)
+        self.assertIn(".map-cluster", css)
 
     def test_home_top_cities_strip(self):
         # Level 3.56: homepage hero carries snapshot top/bottom city chips.

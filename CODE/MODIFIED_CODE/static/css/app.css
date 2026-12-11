@@ -376,12 +376,25 @@ tbody tr:nth-child(even) { background: #f8fafc; }
 /* Default marker icon is 25x41px; transparent padding enlarges the hit box to
    45x61px without moving the pin tip (compensate Leaflet's inline anchor
    margins -12/-41 by the 10px padding). */
-.leaflet-marker-icon.leaflet-interactive {
+/* img-scoped (Level 3.61): cluster divIcons must not inherit pin padding/anchors. */
+img.leaflet-marker-icon.leaflet-interactive {
   box-sizing: content-box;
   /* !important: leaflet.css (cross-origin, loaded after app.css) resets padding. */
   padding: 10px !important;
   margin-left: -22px !important;
   margin-top: -51px !important;
+}
+/* Level 3.61: cluster badge (divIcon 44x44 set by JS; global * box-sizing applies). */
+.map-cluster {
+  background: var(--btn-bg);
+  color: #fff;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 38px;
+  text-align: center;
 }
 .leaflet-control-attribution a { text-decoration: underline !important; }
 
