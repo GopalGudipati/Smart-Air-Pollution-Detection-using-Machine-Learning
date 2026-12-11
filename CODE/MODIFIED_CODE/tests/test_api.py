@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.71")
+            self.assertEqual(body["level"], "3.72")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -548,6 +548,13 @@ class TestRouteSweep(unittest.TestCase):
             self.assertIn('class="split"', tpl, name)
         index = (app_module.BASE_DIR / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("grid grid-cards", index)
+
+    def test_detect_numeric_inputs(self):
+        # Level 3.72: all 11 pollutant fields are numeric inputs (browser
+        # validation + mobile numeric keyboards), no free-text inputs left.
+        tpl = (app_module.BASE_DIR / "templates" / "prediction.html").read_text(encoding="utf-8")
+        self.assertEqual(tpl.count('type="number" min="0" step="any" inputmode="decimal"'), 11)
+        self.assertNotIn('<input type="text"', tpl)
 
     def test_mobile_header_structure(self):
         # Level 3.69: toggle is a .nav-inner child AFTER </nav> (so <=980px

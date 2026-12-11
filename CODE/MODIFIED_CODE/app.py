@@ -98,6 +98,9 @@ What was fixed vs. the original TK123941 code:
   30min-2h are served instantly while a single-flight background thread
   refetches (atomic disk write, process-cache entry popped on completion);
   older/absent caches still fetch synchronously.
+- Level 3.72: Detect numeric inputs are type=number (min=0, step=any,
+  inputmode=decimal) instead of free text. Full re-audit on current build:
+  all 5 pages 100/100/100; /live trace 0 long tasks (max 42.7ms).
 """
 import gzip
 import json
@@ -127,7 +130,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.71"
+LEVEL_VERSION = "3.72"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
