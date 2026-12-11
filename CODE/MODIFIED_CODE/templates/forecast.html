@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Air Pollution Forecast — Smart Air Pollution Detector{% endblock %}
-{% block meta_description %}Hourly AQI forecasts (+1h to +168h) for Indian cities from CPCB measurements with persistence blending, prediction intervals, multi-city tables and CSV export.{% endblock %}
+{% block meta_description %}Hourly AQI forecasts (+1h to +168h) for Indian cities from CPCB measurements with persistence blending, prediction intervals and multi-city tables.{% endblock %}
 {% block content %}
 <h1 class="page-title">Hourly AQI Forecast</h1>
 <p class="page-intro">Direct forecast models (CatBoost) trained on official CPCB hourly AQI
@@ -47,7 +47,6 @@
       </select>
     </div>
     <button class="btn" type="submit">Forecast</button>
-    <button class="btn btn-ghost" type="submit" name="export" value="1">Export CSV</button>
   </div>
 </form>
 <p class="note">{{ mode_note }}</p>

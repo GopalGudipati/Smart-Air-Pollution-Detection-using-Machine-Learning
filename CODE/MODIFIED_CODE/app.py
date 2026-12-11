@@ -77,52 +77,41 @@ What was fixed vs. the original TK123941 code:
   sources, jQuery-era js, icomoon/bootstrap fonts, demo images, legacy css:
   2.28 MB -> the 2 files templates actually use, app.css + favicon.svg).
   Guarded by a template-reference scan test.
+- Level 3.66: unwanted pipeline UI removed -- Upload/View/Preprocess/Model
+  pages, nav entries, routes and the per-visitor session/upload machinery
+  deleted (Detect supersedes the step flow); Forecast Export CSV and Live
+  Refresh buttons + handlers removed. Nav is now Home/Lookup/Detect/
+  Forecast/Live Dashboard (+ dark-mode toggle). 16 MB POST cap kept.
 """
 import gzip
 import json
 import os
-import secrets
 import time
-import uuid
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, Response, jsonify, render_template, request, session, url_for
+from flask import Flask, Response, jsonify, render_template, request, url_for
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
-from ml_pipeline import FEATURES, NUMERIC_FEATURES, preprocess_dataframe, time_split, train_and_evaluate
+from ml_pipeline import FEATURES, NUMERIC_FEATURES
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
 DATA_DIR = BASE_DIR / "data"
 LAST_MODEL = MODEL_DIR / "last_model.joblib"
 DEFAULT_MODEL = MODEL_DIR / "model.joblib"
-METRICS_FILE = MODEL_DIR / "metrics.json"
 FORECAST_MODEL_DIR = BASE_DIR / "models_forecast"
 HOURLY_DATA = DATA_DIR / "hourly_city_aqi_weather.csv.gz"
 CITIES_TAIL_DIR = DATA_DIR / "cities_tail"  # Level 3.50: per-training-city serving tails
 _FORECAST_CACHE = {}
 
 webapp = Flask(__name__)
-# Level 3.25: per-visitor upload/train state. The cookie carries only an unguessable
-# token; the dataframes live server-side in _SESSION_STATES (bounded, oldest evicted).
-# Per-process secret: fine for the single-worker deployment (Dockerfile uses 1 worker);
-# sessions simply reset on restart, exactly like the pre-3.25 in-memory global did.
-webapp.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
-webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                     # Level 3.40: Secure flag on HTTPS deployments (render.yaml sets
-                     # FLASK_SECURE_COOKIES=1); local http dev keeps working unset.
-                     SESSION_COOKIE_SECURE=os.environ.get("FLASK_SECURE_COOKIES", "0") == "1")
-# Level 3.44: bound upload memory on the 512 MB worker (largest legit dataset
-# ~4 MB; 16 MB leaves headroom while preventing OOM-via-upload). Oversize
-# requests get the friendly 413 handler below instead of a bare error page.
+# Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
+# oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-_SESSION_STATES = {}
-_MAX_SESSIONS = 8
-ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.65"
+LEVEL_VERSION = "3.66"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -149,37 +138,6 @@ def _load_cached_model(path):
     return _FORECAST_CACHE[path]
 
 
-def _evict_cached_model(path):
-    """Drop a cached pipeline so the next load re-reads the file (used after /model retrains)."""
-    _FORECAST_CACHE.pop(path, None)
-
-
-def _session_state(create=True):
-    """This visitor's upload/train state dict (Level 3.25).
-
-    Keyed by the random `sid` cookie token; created (and the cookie minted) on
-    first write when create=True. With create=False a visitor without a cookie
-    gets a throwaway {} (no cookie minted, nothing stored). Outside a request
-    context also returns {} -- callers treat that as "no session state".
-    Bounded to _MAX_SESSIONS entries, oldest evicted first (512 MB worker).
-    """
-    try:
-        token = session.get("sid")
-    except RuntimeError:
-        return {}
-    if not token:
-        if not create:
-            return {}
-        token = uuid.uuid4().hex
-        session["sid"] = token
-    state = _SESSION_STATES.get(token)
-    if state is None:
-        while len(_SESSION_STATES) >= _MAX_SESSIONS:
-            _SESSION_STATES.pop(next(iter(_SESSION_STATES)))
-        state = _SESSION_STATES[token] = {}
-    return state
-
-
 _HOME_TOP_CACHE = None
 
 
@@ -195,13 +153,9 @@ def _home_top_cities():
 
 
 def load_saved_pipeline():
-    # Level 3.25: this visitor's freshly trained pipeline wins; otherwise the saved
-    # file (last_model.joblib written by the Model page, else committed model.joblib)
-    # through the bounded cache (Level 3.23). Pre-3.25 this fell back to one global
-    # STATE shared by all visitors.
-    session_pipeline = _session_state(create=False).get("pipeline")
-    if session_pipeline is not None:
-        return session_pipeline
+    # Saved file (last_model.joblib if present, else committed model.joblib)
+    # through the bounded cache (Level 3.23). Level 3.66: the web training
+    # flow (per-visitor session pipelines) was removed with the Model page.
     for path in (LAST_MODEL, DEFAULT_MODEL):
         if path.exists():
             return _load_cached_model(path)
@@ -302,12 +256,15 @@ def _gzip_response(response):
 
 @webapp.errorhandler(413)
 def _too_large(exc):
-    """Level 3.44: friendly rejection for oversize uploads (see MAX_CONTENT_LENGTH)."""
+    """Level 3.44: friendly rejection for oversize requests (see MAX_CONTENT_LENGTH)."""
     if request.path.startswith("/api/"):
-        return jsonify({"error": "Upload too large (maximum 16 MB)."}), 413
-    return render_template("load.html",
-                           msg="File too large: maximum upload size is 16 MB. "
-                               "Please upload a smaller CSV file."), 413
+        return jsonify({"error": "Request too large (maximum 16 MB)."}), 413
+    from forecasting.cities import LOOKUP_CITIES
+    today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+    return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city="Delhi",
+                           selected_date=today_str,
+                           msg="Request too large: maximum size is 16 MB. "
+                               "Please submit a smaller request."), 413
 
 
 @webapp.route("/favicon.ico")
@@ -335,10 +292,6 @@ _SITEMAP_PAGES = [
     ("/forecast", "weekly", "0.8"),
     ("/live", "daily", "0.8"),
     ("/prediction", "monthly", "0.7"),
-    ("/model", "monthly", "0.6"),
-    ("/load", "monthly", "0.5"),
-    ("/view", "monthly", "0.5"),
-    ("/preprocess", "monthly", "0.5"),
 ]
 
 
@@ -401,90 +354,6 @@ def lookup():
                            selected_date=date_str, result=result)
 
 
-@webapp.route("/load", methods=["GET", "POST"])
-def load():
-    if request.method == "POST":
-        file = request.files.get("file")
-        if file is None or file.filename == "":
-            return render_template("load.html", msg="Please choose a CSV file to upload.")
-        try:
-            df = pd.read_csv(file)
-        except Exception as exc:  # unreadable CSV etc. -- tell the user, don't crash silently
-            return render_template("load.html", msg=f"Could not read that file: {exc}")
-        state = _session_state()
-        state["df"] = df
-        state["dataset"] = df.head(100)
-        msg = f"Data Loaded Successfully ({len(df)} rows, {len(df.columns)} columns)"
-        return render_template("load.html", msg=msg)
-    return render_template("load.html")
-
-
-@webapp.route("/view")
-def view():
-    dataset = _session_state(create=False).get("dataset")
-    if dataset is None:
-        return render_template("load.html", msg="Please upload a dataset first.")
-    return render_template("view.html", columns=dataset.columns.values,
-                           rows=dataset.values.tolist())
-
-
-@webapp.route("/preprocess", methods=["POST", "GET"])
-def preprocess():
-    if request.method == "POST":
-        state = _session_state(create=False)
-        if "df" not in state:
-            return render_template("load.html", msg="Please upload the required dataset first.")
-        try:
-            size = int(request.form.get("split", 20))
-            test_fraction = min(max(size, 5), 50) / 100
-            clean, info = preprocess_dataframe(state["df"])
-            train_df, test_df, cutoff = time_split(clean, test_fraction=test_fraction)
-        except Exception as exc:
-            return render_template("preprocess.html", msg=f"Preprocessing failed: {exc}")
-        state.update(clean=clean, train=train_df, test=test_df, info=info)
-        DATA_DIR.mkdir(exist_ok=True)
-        clean.to_csv(DATA_DIR / "preprocessed_v2.csv", index=False)
-        msg = (f"Preprocessed: kept {info['rows_kept']}/{info['rows_in']} rows from "
-               f"{len(info['cities'])} cities (per-city median imputation, no mass dropna). "
-               f"Time split at {cutoff.date()}: train={len(train_df)} test={len(test_df)}. "
-               f"NAQI counts: {info['category_counts']}")
-        return render_template("preprocess.html", msg=msg)
-    return render_template("preprocess.html")
-
-
-@webapp.route("/model", methods=["POST", "GET"])
-def model():
-    if request.method == "POST":
-        state = _session_state(create=False)
-        if "train" not in state:
-            return render_template("load.html", msg="Please upload and preprocess a dataset first.")
-        try:
-            choice = int(request.form.get("algo", 0))
-        except ValueError:
-            choice = 0
-        if choice not in ALGO_BY_INT:
-            return render_template("model.html", msg="Please Choose an Algorithm to Train")
-        algo = ALGO_BY_INT[choice]
-        try:
-            pipeline, metrics = train_and_evaluate(state["train"], state["test"], algo)
-        except ImportError:
-            return render_template("model.html",
-                                   msg="CatBoost is not installed on this server (pip install catboost).")
-        except Exception as exc:
-            return render_template("model.html", msg=f"Training failed: {exc}")
-        state["pipeline"] = pipeline
-        MODEL_DIR.mkdir(exist_ok=True)
-        joblib.dump(pipeline, LAST_MODEL)
-        _evict_cached_model(LAST_MODEL)  # never serve the pre-retrain pipeline from cache
-        METRICS_FILE.write_text(json.dumps(metrics, indent=2))
-        msg = (f"{metrics['algorithm']} — Accuracy: {metrics['accuracy'] * 100:.2f}%, "
-               f"F1 (macro): {metrics['f1_macro']:.3f}, Precision (macro): {metrics['precision_macro']:.3f}, "
-               f"Recall (macro): {metrics['recall_macro']:.3f}. "
-               f"Model saved; it will be used on the Prediction page.")
-        return render_template("model.html", msg=msg)
-    return render_template("model.html")
-
-
 @webapp.route("/prediction", methods=["GET", "POST"])
 def prediction():
     from forecasting.cities import LOOKUP_CITIES
@@ -494,7 +363,7 @@ def prediction():
     pipeline = load_saved_pipeline()
     if pipeline is None:
         return render_template("prediction.html", cities=LOOKUP_CITIES,
-                               msg="No trained model found. Run train.py or use Model page first.")
+                               msg="No trained model found. Run train.py first.")
     try:
         date_value = request.form.get("date") or pd.Timestamp.today().strftime("%Y-%m-%d")
         parsed_date = pd.to_datetime(date_value)
@@ -539,7 +408,7 @@ def _run_forecast(city, mode, horizon, group="general"):
     Assumes city/horizon/mode already validated by the caller. Raises ForecastUnavailable
     (503 model missing, 502 origin data build failed, 404 no usable history) with the same
     user-facing messages as the old inline view branches. Returns core results; page-only
-    extras (chart, multi-city table, CSV export) stay in the HTML view.
+    extras (chart, multi-city table) stay in the HTML view.
     """
     from forecasting.features import FEATURES as FORECAST_FEATURES
     from forecasting.features import add_forecast_features, category_for_aqi
@@ -754,21 +623,6 @@ def forecast():
     interval_note = result["interval_note"]
     pipeline = result["pipeline"]
     blend_note = result["blend_note"]
-    if request.form.get("export") == "1":
-        import csv as _csv
-        import io as _io
-        buffer = _io.StringIO()
-        writer = _csv.writer(buffer)
-        writer.writerow(["timestamp", "aqi", "kind", "city", "mode", "horizon_hours",
-                         "interval_low", "interval_high"])
-        for ts, val in city_rows.dropna(subset=["AQI"]).tail(168)[["Timestamp", "AQI"]].values.tolist():
-            writer.writerow([ts, val, "observed", city, mode, horizon, "", ""])
-        writer.writerow([str(last["target_timestamp"].iloc[0]), round(predicted, 1), "forecast_blended",
-                         city, mode, horizon,
-                         interval[0] if interval else "", interval[1] if interval else ""])
-        return Response(buffer.getvalue(), mimetype="text/csv",
-                        headers={"Content-Disposition":
-                                 f'attachment; filename="forecast_{city}_{mode}_h{horizon}.csv"'})
     recent = (city_rows.dropna(subset=["AQI"]).tail(24)
               .assign(time_str=lambda d: d["Timestamp"].dt.strftime("%Y-%m-%d %H:%M"))[["time_str", "AQI"]]
               .values.tolist())
@@ -822,7 +676,7 @@ def forecast():
 def live():
     """Level-3 live dashboard: Open-Meteo weather + CAMS forecast (model,
     labelled as such) and the latest CPCB measured station snapshot with a
-    measured city NAQI. APIs are cached 30 minutes; ?refresh=1 refetches.
+    measured city NAQI. APIs are cached 30 minutes.
     The CPCB snapshot file downloads itself on first use (~14 MB).
     Level 3.64: dashboard/all-cities/snapshot/OpenAQ stages run concurrently."""
     from forecasting import live as live_mod
@@ -831,7 +685,7 @@ def live():
     city = request.args.get("city", "Delhi")
     if city not in FORECAST_CITIES:
         city = "Delhi"
-    force = request.args.get("refresh") == "1"
+    force = False  # Level 3.66: Refresh button removed; caches expire naturally.
     msg, dashboard, chart_svg = None, None, ""
     snapshot = None
     openaq_table, openaq_error = None, None
@@ -1052,7 +906,6 @@ def api_forecast():
     The 80% prediction interval is present in dataset, snapshot and OpenAQ modes
     (all horizons; snapshot/OpenAQ notes carry their coverage caveats, Level 3.29/3.31).
     Live mode has no interval (CAMS model-on-model uncertainty).
-    The CSV export remains an HTML-form-only feature of /forecast.
     """
     from forecasting.cities import FORECAST_CITIES, SNAPSHOT_CITIES, TRAINING_CITIES
 

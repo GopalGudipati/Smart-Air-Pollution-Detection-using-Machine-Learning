@@ -53,13 +53,11 @@
 </div>
 
 <div class="card">
-  <h2>Train your own detector</h2>
-  <p>Upload a daily air-quality CSV (the original CPCB 2015–2019 dataset format), preview it,
-     preprocess with per-city median imputation and a time-based split, train a classifier,
-     then use it on the prediction page. Steps:
-     <a href="/load">Upload</a> · <a href="/view">View</a> · <a href="/preprocess">Preprocess</a> ·
-     <a href="/model">Model</a> · <a href="/prediction">Detect</a></p>
-  <p class="note">Machine-readable access: <a href="/api/v1/cities">/api/v1/cities</a> ·
-     <a href="/api/v1/lookup?city=Delhi">/api/v1/lookup</a> · <a href="/healthz">/healthz</a></p>
+  <h2>Machine-readable API</h2>
+  <p>JSON access to the same data and predictions:
+     <a href="/api/v1/cities">/api/v1/cities</a> ·
+     <a href="/api/v1/lookup?city=Delhi">/api/v1/lookup</a> ·
+     <a href="/api/v1/forecast?city=Delhi&horizon=24">/api/v1/forecast</a> ·
+     <a href="/healthz">/healthz</a></p>
 </div>
 {% endblock %}

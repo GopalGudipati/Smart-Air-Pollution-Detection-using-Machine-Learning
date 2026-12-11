@@ -28,7 +28,7 @@
     <a class="brand" href="/">Smart Air Pollution Detector</a>
     <nav aria-label="Primary">
       <ul class="nav-links">
-        {% for href, label in [("/", "Home"), ("/lookup", "Lookup"), ("/load", "Upload"), ("/view", "View"), ("/preprocess", "Preprocess"), ("/model", "Model"), ("/prediction", "Detect"), ("/forecast", "Forecast"), ("/live", "Live Dashboard")] %}
+        {% for href, label in [("/", "Home"), ("/lookup", "Lookup"), ("/prediction", "Detect"), ("/forecast", "Forecast"), ("/live", "Live Dashboard")] %}
         <li><a href="{{ href }}"{% if request.path == href %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>
         {% endfor %}
       </ul>
