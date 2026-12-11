@@ -137,7 +137,7 @@ class TestBuildLiveFrameParallel(unittest.TestCase):
         aq_df, weather_df = self._frames()
         idents = []
 
-        def fake_cams(city, params):
+        def fake_cams(*args):
             idents.append(threading.get_ident())
             time.sleep(0.05)
             return aq_df.copy()
@@ -147,7 +147,7 @@ class TestBuildLiveFrameParallel(unittest.TestCase):
             time.sleep(0.05)
             return weather_df.copy()
 
-        with mock.patch.object(live_forecast, "fetch_cams_hourly", side_effect=fake_cams), \
+        with mock.patch.object(live_forecast, "fetch_cams_hourly_coords", side_effect=fake_cams), \
              mock.patch.object(live_forecast, "_fetch_openmeteo_hourly", side_effect=fake_weather):
             frame = live_forecast.build_live_frame("Delhi", days=1)
         self.assertGreaterEqual(len(set(idents)), 2)
@@ -158,14 +158,23 @@ class TestBuildLiveFrameParallel(unittest.TestCase):
     def test_cams_error_surfaces_first(self):
         _, weather_df = self._frames()
 
-        def bad_cams(city, params):
+        def bad_cams(*args):
             raise RuntimeError("aq down")
 
-        with mock.patch.object(live_forecast, "fetch_cams_hourly", side_effect=bad_cams), \
+        with mock.patch.object(live_forecast, "fetch_cams_hourly_coords", side_effect=bad_cams), \
              mock.patch.object(live_forecast, "_fetch_openmeteo_hourly",
                                return_value=weather_df.copy()):
             with self.assertRaisesRegex(RuntimeError, "aq down"):
                 live_forecast.build_live_frame("Delhi", days=1)
+
+    def test_build_live_frame_coords_worldwide(self):
+        # Level 3.86: explicit coordinates + label build the same frame schema.
+        aq_df, weather_df = self._frames()
+        with mock.patch.object(live_forecast, "fetch_cams_hourly_coords", return_value=aq_df.copy()), \
+             mock.patch.object(live_forecast, "_fetch_openmeteo_hourly", return_value=weather_df.copy()):
+            frame = live_forecast.build_live_frame_coords(51.5, -0.12, "London, United Kingdom", days=1)
+        self.assertEqual(set(frame["City"]), {"London, United Kingdom"})
+        self.assertGreater(frame["AQI"].notna().sum(), 0)
 
 
 class TestSnapshotFrameOverlap(unittest.TestCase):

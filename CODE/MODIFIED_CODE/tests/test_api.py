@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.85")
+            self.assertEqual(body["level"], "3.86")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -242,6 +242,32 @@ class TestForecastApi(unittest.TestCase):
                                                   "mode": "dataset", "group": "general"})
         self.assertTrue(all(r.status_code == 200 for r in (r1, r2, r3)))
         self.assertEqual(calls, [24, 72])
+
+    def test_forecast_place_global_live(self):
+        # Level 3.86: ?place= resolves to coords and routes to _run_forecast
+        # in live mode; the resolved place is echoed in the payload.
+        place = {"name": "London", "lat": 51.5, "lon": -0.12, "country": "United Kingdom"}
+        with mock.patch("forecasting.geo.resolve_place", return_value=place), \
+             mock.patch.object(app_module, "_run_forecast", return_value=_fake_forecast_result()) as run:
+            resp = CLIENT.get("/api/v1/forecast?place=London&mode=live&horizon=24")
+        self.assertEqual(resp.status_code, 200)
+        run.assert_called_once_with("London, United Kingdom", "live", 24, "general", coords=(51.5, -0.12))
+        self.assertEqual(resp.get_json()["place"]["name"], "London")
+
+    def test_forecast_place_dataset_rejected(self):
+        place = {"name": "London", "lat": 51.5, "lon": -0.12, "country": "United Kingdom"}
+        with mock.patch("forecasting.geo.resolve_place", return_value=place):
+            resp = CLIENT.get("/api/v1/forecast?place=London&mode=dataset&horizon=24")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("mode", resp.get_json()["invalid"])
+        # HTML path carries the same guidance as a page message.
+        with mock.patch("forecasting.geo.resolve_place", return_value=place), \
+             mock.patch.object(app_module, "_run_forecast") as run:
+            resp = CLIENT.post("/forecast", data={"place": "London", "mode": "dataset",
+                                                    "horizon": "24", "group": "general"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Worldwide places support the live (CAMS) and OpenAQ modes", resp.data)
+        run.assert_not_called()
 
     def test_forecast_unavailable_maps_status(self):
         exc = app_module.ForecastUnavailable("Forecast model not found.", status=503)

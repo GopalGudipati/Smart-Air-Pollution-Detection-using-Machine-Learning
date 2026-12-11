@@ -7,7 +7,8 @@
    (city median across stations, 2017–2023) pooled city-blind over 130 cities, blended 50% with
    persistence. Choose a data mode — dataset origin (2023), the fresher CPCB measured snapshot
    (Jan 2026, all 283 cities), experimental live CAMS (today, 10 cities), or measured OpenAQ
-   stations (10 cities, needs API key).</p>
+   stations (10 cities, needs API key). Live/OpenAQ modes also work for
+   <strong>any place worldwide</strong> — enter it in the Place field instead of City.</p>
 
 <form method="post" action="{{ url_for('forecast') }}">
   <div class="form-row">
@@ -45,6 +46,10 @@
         <option value="elderly" {% if selected_group == 'elderly' %}selected{% endif %}>Elderly</option>
         <option value="children" {% if selected_group == 'children' %}selected{% endif %}>Children</option>
       </select>
+    </div>
+    <div class="field">
+      <label for="place">Place (worldwide, live/OpenAQ modes)</label>
+      <input type="text" id="place" name="place" placeholder="Any city, town, village or lat,lon">
     </div>
     <button class="btn" type="submit">Forecast</button>
   </div>

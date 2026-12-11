@@ -147,6 +147,9 @@ What was fixed vs. the original TK123941 code:
   inverse-distance-weighted algorithm, CAMS fallback; new lookup "place"
   path (page + API ?place=), Detect city is free text with datalist
   suggestions (the shipped model is city-blind).
+- Level 3.86: worldwide forecast -- live/openaq modes accept any place
+  (page Place field + API ?place=) via coordinates-generalised frame
+  builders; dataset/snapshot remain India-trained with a clear rejection.
 """
 import gzip
 import json
@@ -177,7 +180,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.85"
+LEVEL_VERSION = "3.86"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -485,7 +488,7 @@ class ForecastUnavailable(Exception):
         self.status = status
 
 
-def _run_forecast(city, mode, horizon, group="general"):
+def _run_forecast(city, mode, horizon, group="general", coords=None):
     """Level 3.24: shared forecast computation behind /forecast (HTML) and GET /api/v1/forecast.
 
     Assumes city/horizon/mode already validated by the caller. Raises ForecastUnavailable
@@ -525,18 +528,31 @@ def _run_forecast(city, mode, horizon, group="general"):
                 _FORECAST_CACHE[cache_key] = build_snapshot_frame(city)
             city_rows = _FORECAST_CACHE[cache_key]
         elif mode == "live":
-            cache_key = f"live_frame:{city}"
+            # Level 3.86: coords set => worldwide place (live/openaq modes only).
+            frame_key = f"geo:{coords[0]:.4f},{coords[1]:.4f}" if coords else city
+            cache_key = f"live_frame:{frame_key}"
             cached = _FORECAST_CACHE.get(cache_key)
             if cached is None or (time.monotonic() - cached[0]) >= 1800:
-                from forecasting.live_forecast import build_live_frame
-                _FORECAST_CACHE[cache_key] = (time.monotonic(), build_live_frame(city))
+                if coords:
+                    from forecasting.live_forecast import build_live_frame_coords
+                    _FORECAST_CACHE[cache_key] = (time.monotonic(),
+                                                  build_live_frame_coords(coords[0], coords[1], city))
+                else:
+                    from forecasting.live_forecast import build_live_frame
+                    _FORECAST_CACHE[cache_key] = (time.monotonic(), build_live_frame(city))
             city_rows = _FORECAST_CACHE[cache_key][1]
         elif mode == "openaq":
-            cache_key = f"openaq_frame:{city}"
+            frame_key = f"geo:{coords[0]:.4f},{coords[1]:.4f}" if coords else city
+            cache_key = f"openaq_frame:{frame_key}"
             cached = _FORECAST_CACHE.get(cache_key)
             if cached is None or (time.monotonic() - cached[0]) >= 1800:
-                from forecasting.openaq import build_openaq_frame
-                _FORECAST_CACHE[cache_key] = (time.monotonic(), build_openaq_frame(city))
+                if coords:
+                    from forecasting.openaq import build_openaq_frame_coords
+                    _FORECAST_CACHE[cache_key] = (time.monotonic(),
+                                                  build_openaq_frame_coords(coords[0], coords[1], city))
+                else:
+                    from forecasting.openaq import build_openaq_frame
+                    _FORECAST_CACHE[cache_key] = (time.monotonic(), build_openaq_frame(city))
             city_rows = _FORECAST_CACHE[cache_key][1]
         else:
             # Level 3.50: dataset origins come from per-city trailing files for the
@@ -646,7 +662,7 @@ def _run_forecast(city, mode, horizon, group="general"):
         except Exception:
             interval, interval_note = None, None
     return {
-        "city": city, "mode": mode, "horizon": horizon, "group": group,
+        "city": city, "mode": mode, "horizon": horizon, "group": group, "coords": coords,
         "pipeline": pipeline, "city_rows": city_rows, "last": last,
         "predicted": predicted, "category": category,
         "interval": interval, "interval_note": interval_note,
@@ -685,15 +701,32 @@ def forecast():
         horizon = int(request.form.get("horizon", 24))
     except ValueError:
         horizon = 24
+    # Level 3.86: worldwide Place field (live/openaq modes only, via coords).
+    place = (request.form.get("place") or "").strip()
+    coords = None
+    if place:
+        from forecasting.geo import resolve_place
+        resolved = resolve_place(place)
+        if resolved is None:
+            return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
+                                   horizon=horizon, selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode],
+                                   msg=f"Could not find place '{place}'. Try a city, town, village or lat,lon.")
+        if mode in ("dataset", "snapshot"):
+            return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
+                                   horizon=horizon, selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode],
+                                   msg="Worldwide places support the live (CAMS) and OpenAQ modes; "
+                                       "dataset/snapshot models are trained on Indian cities.")
+        coords = (resolved["lat"], resolved["lon"])
+        city = f"{resolved['name']}, {resolved['country']}" if resolved.get("country") else resolved["name"]
     # Level 3.50: city validity is mode-aware (dataset = training cities,
     # snapshot = all snapshot cities, live/openaq = coordinate cities).
     allowed_cities = {"dataset": TRAINING_CITIES, "snapshot": SNAPSHOT_CITIES}.get(mode, FORECAST_CITIES)
-    if horizon not in FORECAST_HORIZONS or city not in allowed_cities:
+    if horizon not in FORECAST_HORIZONS or (not place and city not in allowed_cities):
         return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
                                horizon=horizon, selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode],
                                msg="Please choose a listed city and horizon.")
     try:
-        result = _run_forecast(city, mode, horizon, group)
+        result = _run_forecast(city, mode, horizon, group, coords=coords)
     except ForecastUnavailable as exc:
         return render_template("forecast.html", cities=LOOKUP_CITIES, selected_city=city,
                                horizon=horizon, selected_mode=mode,
@@ -1011,11 +1044,26 @@ def api_forecast():
     except ValueError:
         horizon = None
     invalid = {}
+    # Level 3.85/3.86: ?place= is the worldwide path (live/openaq via coords);
+    # ?city= keeps the mode-aware India validity below untouched.
+    place = (request.args.get("place") or "").strip()
+    coords = None
+    resolved = None
+    if place:
+        from forecasting.geo import resolve_place
+        resolved = resolve_place(place)
+        if resolved is None:
+            invalid["place"] = "could not resolve place; try a city/town/village name or lat,lon"
+        elif mode in ("dataset", "snapshot"):
+            invalid["mode"] = "dataset/snapshot modes are India-trained; use live or openaq for worldwide places"
+        else:
+            coords = (resolved["lat"], resolved["lon"])
+            city = f"{resolved['name']}, {resolved['country']}" if resolved.get("country") else resolved["name"]
     # Level 3.50: mode-aware city validity (dataset=training, snapshot=all snapshot,
     # live/openaq=coordinate cities). Invalid mode falls back to the coordinate set
     # for the city hint; the mode error itself is reported separately below.
     mode_cities = {"dataset": TRAINING_CITIES, "snapshot": SNAPSHOT_CITIES}.get(mode, FORECAST_CITIES)
-    if city not in mode_cities:
+    if not place and city not in mode_cities:
         invalid["city"] = f"for mode={mode} choose one of the {len(mode_cities)} allowed cities (see /api/v1/cities)"
     if horizon not in FORECAST_HORIZONS:
         invalid["horizon"] = "choose one of 1, 24, 72, 168"
@@ -1026,12 +1074,12 @@ def api_forecast():
     if invalid:
         return jsonify({"error": "Invalid forecast parameter(s).", "invalid": invalid}), 400
     try:
-        result = _run_forecast(city, mode, horizon, group)
+        result = _run_forecast(city, mode, horizon, group, coords=coords)
     except ForecastUnavailable as exc:
         return jsonify({"error": str(exc)}), exc.status
     last = result["last"]
     interval = result["interval"]
-    return jsonify({
+    payload = {
         "city": city, "mode": mode, "horizon_hours": horizon, "group": group,
         "origin_time": str(last["Timestamp"].iloc[0]),
         "target_time": str(last["target_timestamp"].iloc[0]),
@@ -1043,7 +1091,10 @@ def api_forecast():
         "interval": {"low": interval[0], "high": interval[1], "note": result["interval_note"]}
         if interval else None,
         "mode_note": FORECAST_MODE_NOTES[mode],
-    })
+    }
+    if resolved is not None:
+        payload["place"] = resolved
+    return jsonify(payload)
 
 
 if __name__ == "__main__":

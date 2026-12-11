@@ -200,8 +200,13 @@ def fetch_cams_hourly(city, extra_params):
 
 def build_live_frame(city, days=14):
     """Last `days` of CAMS-derived AQI + weather-forecast-API history to now."""
-    now_hour = pd.Timestamp.now(tz="Asia/Kolkata").floor("h").tz_localize(None)
     lat, lon = CITY_COORDS[city]
+    return build_live_frame_coords(lat, lon, city, days=days)
+
+
+def build_live_frame_coords(lat, lon, city_label, days=14):
+    """build_live_frame for explicit coordinates (Level 3.86: worldwide)."""
+    now_hour = pd.Timestamp.now(tz="Asia/Kolkata").floor("h").tz_localize(None)
     weather_vars = ("temperature_2m,relative_humidity_2m,wind_speed_10m,"
                     "wind_direction_10m,surface_pressure,precipitation")
     w_params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
@@ -209,7 +214,7 @@ def build_live_frame(city, days=14):
     # Level 3.74: fetch CAMS + weather histories concurrently (error
     # precedence unchanged: the CAMS result/exception surfaces first).
     with ThreadPoolExecutor(max_workers=2) as pool:
-        aq_future = pool.submit(fetch_cams_hourly, city, {"past_days": days, "forecast_days": 1})
+        aq_future = pool.submit(fetch_cams_hourly_coords, lat, lon, {"past_days": days, "forecast_days": 1})
         w_future = pool.submit(_fetch_openmeteo_hourly,
                                "https://api.open-meteo.com/v1/forecast", w_params)
         aq = aq_future.result()
@@ -227,7 +232,7 @@ def build_live_frame(city, days=14):
     merged = aq.merge(weather, on="Timestamp", how="outer")
     merged = merged[(merged["Timestamp"] >= now_hour - pd.Timedelta(days=days)) &
                     (merged["Timestamp"] <= now_hour)]
-    merged["City"] = city
+    merged["City"] = city_label
     merged["stations_reporting"] = np.nan  # CAMS is a grid model; no stations report it
     frame = merged[["City", "Timestamp", "AQI", "stations_reporting"] +
                    [c for c in keep_w if c != "Timestamp" and c in merged.columns]]

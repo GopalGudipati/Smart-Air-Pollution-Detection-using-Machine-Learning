@@ -422,6 +422,18 @@ def _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path):
 
 
 def build_openaq_frame(city, days=14, max_locations=15, use_cache=True):
+    lat, lon = CITY_COORDS[city]
+    cache_path = CACHE_DIR / f"openaq_frame_{city}_{days}d.csv.gz"
+    return _build_openaq_frame_impl(lat, lon, city, days, max_locations, use_cache, cache_path)
+
+
+def build_openaq_frame_coords(lat, lon, city_label, days=14, max_locations=15, use_cache=True):
+    """Level 3.85/3.86: frame for explicit coordinates (worldwide OpenAQ mode)."""
+    cache_path = CACHE_DIR / f"openaq_frame_geo_{lat:.4f}_{lon:.4f}_{days}d.csv.gz"
+    return _build_openaq_frame_impl(lat, lon, city_label, days, max_locations, use_cache, cache_path)
+
+
+def _build_openaq_frame_impl(lat, lon, city, days, max_locations, use_cache, cache_path):
     """Last `days` of OpenAQ hourly measurements -> Level-2 frame schema (measured).
 
     Weather columns are filled from the Open-Meteo weather-forecast history
@@ -430,13 +442,12 @@ def build_openaq_frame(city, days=14, max_locations=15, use_cache=True):
     DISK_CACHE_TTL_SECONDS (survives restarts); pass use_cache=False to refetch
     (the ingestion job does this so accumulated segments are always fresh).
     """
-    cache_path = CACHE_DIR / f"openaq_frame_{city}_{days}d.csv.gz"
     if use_cache and _disk_fresh(cache_path):
         try:
             return pd.read_csv(cache_path, parse_dates=["Timestamp"])
         except Exception:
             pass  # corrupt cache -> rebuild below
-    locations = fetch_city_locations(city, pages=2)
+    locations = fetch_locations_near(lat, lon, pages=2)
     if locations.empty:
         raise RuntimeError(f"OpenAQ returned no locations within 25 km of {city}.")
     now = datetime.now(timezone.utc)
@@ -506,7 +517,6 @@ def build_openaq_frame(city, days=14, max_locations=15, use_cache=True):
     frame["stations_reporting"] = frame["Timestamp"].map(station_counts)
     # Weather history (Open-Meteo forecast API, past_days) -- same source as live mode.
     from forecasting.live_forecast import _fetch_openmeteo_hourly
-    lat, lon = CITY_COORDS[city]
     weather_vars = ("temperature_2m,relative_humidity_2m,wind_speed_10m,"
                     "wind_direction_10m,surface_pressure,precipitation")
     w_raw = _fetch_openmeteo_hourly("https://api.open-meteo.com/v1/forecast", {
