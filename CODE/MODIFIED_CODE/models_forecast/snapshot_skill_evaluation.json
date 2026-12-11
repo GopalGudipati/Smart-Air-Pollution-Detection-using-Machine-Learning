@@ -1,0 +1,42 @@
+{
+  "horizon_hours": 24,
+  "snapshot_week": [
+    "2025-12-25 05:15:00",
+    "2026-01-01 05:15:00"
+  ],
+  "groups": {
+    "core10": {
+      "cities_evaluated": 10,
+      "origins": 1440,
+      "pooled_ext_rmse": 43.67082760409725,
+      "persistence_rmse": 47.5728297659961,
+      "median_per_city_rmse": 41.265599764583854,
+      "ext_interval_coverage_insample": 0.8090277777777778,
+      "mean_interval_width": 100.148810815716
+    },
+    "training_other": {
+      "cities_evaluated": 111,
+      "origins": 15279,
+      "pooled_ext_rmse": 62.34099289445001,
+      "persistence_rmse": 69.17107552282877,
+      "median_per_city_rmse": 48.07355521989671,
+      "ext_interval_coverage_insample": 0.8022776359709405,
+      "mean_interval_width": 126.77690797274637
+    },
+    "snapshot_only": {
+      "cities_evaluated": 136,
+      "origins": 18189,
+      "pooled_ext_rmse": 59.413319881553264,
+      "persistence_rmse": 65.89608921357481,
+      "median_per_city_rmse": 53.43094398474222,
+      "ext_interval_coverage_insample": 0.8062565286711749,
+      "mean_interval_width": 123.68437928900424
+    }
+  },
+  "core10_shipped_base_reference": {
+    "delhi_raw_rmse": 54.025464484105626,
+    "delhi_blended_rmse": 57.224648555943446,
+    "core10_pooled_raw_rmse": 60.449748575402694
+  },
+  "note": "Pooled-ext and ext-quantile scores on the snapshot week are IN-SAMPLE (ext training includes the snapshot week) -- fit diagnostics, not skill estimates, for every group. The shipped city-aware BASE model on core-10 origins is the only true future-holdout reference here. Snapshot-only cities were never training cities, but their snapshot-week rows ARE in the pooled ext training grid -- so their scores are in-sample too; treat group gaps as relative diagnostics, not prospective skill."
+}
