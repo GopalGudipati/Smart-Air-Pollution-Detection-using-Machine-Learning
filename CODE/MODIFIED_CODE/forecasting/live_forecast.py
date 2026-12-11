@@ -183,14 +183,19 @@ def _fetch_openmeteo_hourly(base_url, params):
     return df
 
 
-def fetch_cams_hourly(city, extra_params):
-    lat, lon = CITY_COORDS[city]
+def fetch_cams_hourly_coords(lat, lon, extra_params):
+    """CAMS hourly for explicit coordinates (Level 3.85: CAMS is global)."""
     params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
               "hourly": AQ_VARS, **extra_params}
     raw = _fetch_openmeteo_hourly("https://air-quality-api.open-meteo.com/v1/air-quality", params)
     if raw.empty:
         return raw
     return raw.rename(columns=AQ_RENAME)
+
+
+def fetch_cams_hourly(city, extra_params):
+    lat, lon = CITY_COORDS[city]
+    return fetch_cams_hourly_coords(lat, lon, extra_params)
 
 
 def build_live_frame(city, days=14):

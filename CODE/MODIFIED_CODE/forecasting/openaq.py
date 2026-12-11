@@ -259,13 +259,27 @@ def fetch_city_locations(city, pages=3, radius_m=25000):
                    lambda: _fetch_city_locations_uncached(city, pages, radius_m))
 
 
+def fetch_locations_near(lat, lon, pages=2, radius_m=25000):
+    """Level 3.85: worldwide geo-radius location search (no iso filter),
+    cached like fetch_city_locations. Used by the global lookup path."""
+    from forecasting.live import _cached
+    return _cached(f"openaq_locations_coords:{lat:.4f}:{lon:.4f}:{pages}:{radius_m}",
+                   lambda: _fetch_locations_near_uncached(lat, lon, pages, radius_m))
+
+
 def _fetch_city_locations_uncached(city, pages=3, radius_m=25000):
     lat, lon = CITY_COORDS[city]
+    return _fetch_locations_near_uncached(lat, lon, pages, radius_m, iso="IN")
+
+
+def _fetch_locations_near_uncached(lat, lon, pages, radius_m, iso=None):
     frames = []
     for page in range(1, pages + 1):
-        payload = _get("/locations", {
-            "coordinates": f"{lat:.4f},{lon:.4f}", "radius": radius_m, "iso": "IN",
-            "parameters_id": PM25_PARAMETER_ID, "limit": 100, "page": page})
+        params = {"coordinates": f"{lat:.4f},{lon:.4f}", "radius": radius_m,
+                  "parameters_id": PM25_PARAMETER_ID, "limit": 100, "page": page}
+        if iso:
+            params["iso"] = iso
+        payload = _get("/locations", params)
         page_df = parse_locations(payload)
         if page_df.empty:
             break

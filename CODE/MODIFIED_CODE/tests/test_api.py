@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.84")
+            self.assertEqual(body["level"], "3.85")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -169,6 +169,17 @@ class TestLookupApi(unittest.TestCase):
         body = resp.get_json()
         self.assertEqual(body["pollutants"][0]["pollutant"], "PM2.5")
         self.assertEqual(body["pollutants"][0]["value"], 260.0)
+
+    def test_lookup_place_global(self):
+        # Level 3.85: ?place= routes to the worldwide path, city untouched.
+        fake = {"city": "London, United Kingdom", "date": "2026-01-01", "aqi": 40, "category": "Good",
+                "pollutants": [("PM2.5", 12.0, "µg/m³")], "is_global": True,
+                "place": {"name": "London", "lat": 51.5, "lon": -0.12, "country": "United Kingdom"}}
+        with mock.patch("forecasting.lookup.build_lookup_global", return_value=fake) as mocked:
+            resp = CLIENT.get("/api/v1/lookup?place=London&date=2026-01-01")
+        self.assertEqual(resp.status_code, 200)
+        mocked.assert_called_once_with("London", "2026-01-01")
+        self.assertEqual(resp.get_json()["place"]["name"], "London")
 
 
 def _fake_forecast_result(**overrides):
@@ -637,7 +648,8 @@ class TestRouteSweep(unittest.TestCase):
         # validation + mobile numeric keyboards), no free-text inputs left.
         tpl = (app_module.BASE_DIR / "templates" / "prediction.html").read_text(encoding="utf-8")
         self.assertEqual(tpl.count('type="number" min="0" step="any" inputmode="decimal"'), 11)
-        self.assertNotIn('<input type="text"', tpl)
+        # Only the free-text city input remains text (3.85 worldwide datalist).
+        self.assertEqual(tpl.count('<input type="text"'), 1)
 
     def test_mobile_header_structure(self):
         # Level 3.69: toggle is a .nav-inner child AFTER </nav> (so <=980px

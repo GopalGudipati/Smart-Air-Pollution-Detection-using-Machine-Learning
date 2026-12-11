@@ -16,9 +16,10 @@
     <div class="form-row">
       <div class="field">
         <label for="city">City</label>
-        <select name="city" id="city" aria-label="City">
-          {% for city in cities %}<option value="{{ city }}" {% if city == "Delhi" %}selected{% endif %}>{{ city }}</option>{% endfor %}
-        </select>
+        <input type="text" name="city" id="city" list="city-options" value="Delhi" aria-label="City" required>
+        <datalist id="city-options">
+          {% for city in cities %}<option value="{{ city }}">{% endfor %}
+        </datalist>
       </div>
       <div class="field">
         <label for="date">Date</label>

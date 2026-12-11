@@ -27,6 +27,26 @@
   </div>
 </form>
 
+<div class="card">
+  <h2>Anywhere in the world</h2>
+  <p>Every city, town or village: measured OpenAQ stations near the place
+     (distance-weighted), falling back to the CAMS model. Enter a place name
+     or coordinates like <code>51.5007,-0.1246</code>.</p>
+  <form method="post" action="{{ url_for('lookup') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="place">Place</label>
+        <input type="text" id="place" name="place" placeholder="e.g. London, or a village name" required>
+      </div>
+      <div class="field">
+        <label for="world-date">Date</label>
+        <input type="date" id="world-date" name="date" value="{{ selected_date }}" required>
+      </div>
+      <button class="btn" type="submit">Get Air Quality</button>
+    </div>
+  </form>
+</div>
+
 {% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
 {% if result %}
@@ -43,7 +63,7 @@
      {{ result.advisory }}</p>
   <p class="note">Data source: <strong>{{ result.source_label }}</strong>
      {% if result.stations_reporting %} &middot; {{ result.stations_reporting }} station(s) measurable that day{% endif %}
-     &middot; {{ result.hours }} hour(s) of data.</p>
+     &middot; {{ result.hours }} hour(s) of data{% if result.nearest_station_m is defined and result.nearest_station_m is not none %} &middot; nearest station {{ result.nearest_station_m }} m{% endif %}{% if result.place is defined and result.place %} &middot; {{ result.place.lat }}, {{ result.place.lon }}{% endif %}.</p>
   {% if result.ml_category %}
   <p>ML model (Level-1 classifier) predicted category from the same pollutants:
      <strong>{{ result.ml_category }}</strong>
@@ -79,9 +99,17 @@
 </div>
 {% endif %}
 
+{% if result.is_global %}
+<div class="card">
+  <p>Worldwide detection draws on OpenAQ's global station network and the CAMS
+     model. The pooled forecast models are trained on Indian cities — see the
+     <a href="/forecast">Forecast page</a> for Indian-city forecasts.</p>
+</div>
+{% else %}
 <div class="card">
   <p>See today's live conditions on the <a href="/live?city={{ result.city }}">Live Dashboard</a>,
      or future forecasts on the <a href="/forecast">Forecast page</a>.</p>
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}

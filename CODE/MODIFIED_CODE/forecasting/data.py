@@ -72,9 +72,12 @@ def build_city_hourly(raw_gz: Path, cities=FORECAST_CITIES):
     return pd.concat(frames, ignore_index=True).sort_values(["City", "Timestamp"])
 
 
-def fetch_weather_city(city, start_date, end_date, retries=2):
-    """Fetch one year-range of hourly ERA5 weather for a city (per-year calls are robust)."""
-    lat, lon = COORDS_ALL[city]
+def fetch_weather_coords(lat, lon, start_date, end_date, retries=2, city=None):
+    """ERA5 hourly weather for explicit coordinates (Level 3.85: worldwide).
+
+    With `city` set the output carries a City column exactly as
+    fetch_weather_city always has; without it, just Timestamp + variables.
+    """
     params = {
         "latitude": lat, "longitude": lon,
         "start_date": start_date, "end_date": end_date,
@@ -93,9 +96,18 @@ def fetch_weather_city(city, start_date, end_date, retries=2):
     hourly = payload["hourly"]
     df = pd.DataFrame(hourly).rename(columns=WEATHER_RENAME)
     df["Timestamp"] = pd.to_datetime(df["time"])
-    df["City"] = city
-    keep = ["City", "Timestamp"] + [v for v in WEATHER_RENAME.values() if v in df.columns]
-    return df[keep].drop_duplicates(subset=["City", "Timestamp"])
+    if city is not None:
+        df["City"] = city
+        keep = ["City", "Timestamp"] + [v for v in WEATHER_RENAME.values() if v in df.columns]
+        return df[keep].drop_duplicates(subset=["City", "Timestamp"])
+    keep = ["Timestamp"] + [v for v in WEATHER_RENAME.values() if v in df.columns]
+    return df[keep].drop_duplicates(subset=["Timestamp"])
+
+
+def fetch_weather_city(city, start_date, end_date, retries=2):
+    """Fetch one year-range of hourly ERA5 weather for a city (per-year calls are robust)."""
+    lat, lon = COORDS_ALL[city]
+    return fetch_weather_coords(lat, lon, start_date, end_date, retries=retries, city=city)
 
 
 def fetch_weather(cities, start, end):

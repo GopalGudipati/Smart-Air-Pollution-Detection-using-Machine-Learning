@@ -142,6 +142,11 @@ What was fixed vs. the original TK123941 code:
 - Level 3.84: theme toggle is symbol-only -- inline SVG sun/moon/monitor
   glyphs (currentColor) instead of text labels; mode conveyed by glyph +
   dynamic aria-label/title tooltip ("Theme: Auto -- toggle dark mode").
+- Level 3.85: worldwide detection -- geocode any city/town/village (or
+  lat,lon) to coordinates, then OpenAQ measured stations combined by a new
+  inverse-distance-weighted algorithm, CAMS fallback; new lookup "place"
+  path (page + API ?place=), Detect city is free text with datalist
+  suggestions (the shipped model is city-blind).
 """
 import gzip
 import json
@@ -172,7 +177,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.84"
+LEVEL_VERSION = "3.85"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -412,18 +417,19 @@ def lookup():
     Level 3.47: any LOOKUP_CITIES city works (283 snapshot cities for snapshot-week dates;
     the 10 coordinate cities keep OpenAQ/CAMS fallbacks outside that week)."""
     from forecasting.cities import LOOKUP_CITIES
-    from forecasting.lookup import build_lookup
+    from forecasting.lookup import build_lookup, build_lookup_global
 
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
     city = request.values.get("city", "Delhi")
     date_str = request.values.get("date", today_str)
+    place = (request.values.get("place") or "").strip()  # Level 3.85: worldwide form
     if city not in LOOKUP_CITIES:
         city = "Delhi"
     if request.method != "POST":
         return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city=city,
                                selected_date=date_str)
     try:
-        result = build_lookup(city, date_str)
+        result = build_lookup_global(place, date_str) if place else build_lookup(city, date_str)
     except (ValueError, LookupError) as exc:
         return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city=city,
                                selected_date=date_str, msg=str(exc))
@@ -897,14 +903,16 @@ def api_lookup():
     """Level 3.23: JSON twin of /lookup -- same build_lookup() report, machine-readable.
 
     GET /api/v1/lookup?city=Delhi&date=2026-01-01   (date defaults to today, IST)
-    400 = bad city/date, 404 = no data source has that city+date.
+    Level 3.85: ?place=London (or "lat,lon") instead of city for worldwide lookup.
+    400 = bad city/date/place, 404 = no data source has that place+date.
     """
-    from forecasting.lookup import build_lookup
+    from forecasting.lookup import build_lookup, build_lookup_global
 
     city = request.args.get("city", "Delhi")
+    place = (request.args.get("place") or "").strip()
     date_str = request.args.get("date") or pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
     try:
-        result = build_lookup(city, date_str)
+        result = build_lookup_global(place, date_str) if place else build_lookup(city, date_str)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except LookupError as exc:

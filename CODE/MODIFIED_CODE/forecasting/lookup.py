@@ -31,8 +31,9 @@ from aqi import CATEGORIES, HEALTH_ADVISORY, compute_aqi
 from forecasting import live as live_mod
 from forecasting import openaq as openaq_mod
 from forecasting.cities import CITY_COORDS
-from forecasting.data import fetch_weather_city
-from forecasting.live_forecast import fetch_cams_hourly
+from forecasting.data import fetch_weather_city, fetch_weather_coords
+from forecasting.geo import resolve_place
+from forecasting.live_forecast import fetch_cams_hourly_coords
 from ml_pipeline import FEATURES
 
 BASE = Path(__file__).resolve().parent.parent
@@ -86,23 +87,18 @@ def _from_snapshot(city, date_obj):
             "hours": int(day["Timestamp"].dt.floor("h").nunique())}
 
 
-def _from_openaq(city, date_obj):
-    if not openaq_mod.is_configured():
-        return None
+def _openaq_day_frames(locations, date_obj):
+    """Pooled per-sensor hourly fetches for one day -> {aqi_name: [series...]}.
+
+    Shared by the India path (_from_openaq, plain medians) and the worldwide
+    path (_from_openaq_global, IDW) since Level 3.85.
+    """
     start = datetime.combine(date_obj, dt_time.min, tzinfo=IST)
     end = start + timedelta(days=1)
+
     def fmt(d):
         return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    try:
-        locations = openaq_mod.fetch_city_locations(city, pages=2)
-    except Exception:
-        return None
-    if locations.empty:
-        return None
-    if "datetime_last_utc" in locations.columns:
-        fresh = locations["datetime_last_utc"].map(lambda v: openaq_mod.location_is_fresh(v, start))
-        if fresh.any():
-            locations = locations[fresh].reset_index(drop=True)
+
     tasks = []
     for _, loc in locations.head(8).iterrows():
         for sensor in openaq_mod.relevant_sensors(loc):
@@ -128,6 +124,29 @@ def _from_openaq(city, date_obj):
                 continue
             aqi_name, series = item
             per_param.setdefault(aqi_name, []).append(series)
+    return per_param
+
+
+def _fresh_locations(locations, date_obj):
+    start = datetime.combine(date_obj, dt_time.min, tzinfo=IST)
+    if "datetime_last_utc" in locations.columns:
+        fresh = locations["datetime_last_utc"].map(lambda v: openaq_mod.location_is_fresh(v, start))
+        if fresh.any():
+            locations = locations[fresh].reset_index(drop=True)
+    return locations
+
+
+def _from_openaq(city, date_obj):
+    if not openaq_mod.is_configured():
+        return None
+    try:
+        locations = openaq_mod.fetch_city_locations(city, pages=2)
+    except Exception:
+        return None
+    if locations.empty:
+        return None
+    locations = _fresh_locations(locations, date_obj)
+    per_param = _openaq_day_frames(locations, date_obj)
     if not per_param or ("PM2.5" not in per_param and "PM10" not in per_param):
         return None
     medians, stations = {}, set()
@@ -142,14 +161,74 @@ def _from_openaq(city, date_obj):
             "medians_ug": medians, "stations_reporting": len(stations), "hours": len(hours)}
 
 
+def _idw_daily_medians(per_param, dist_by_loc):
+    """Inverse-distance-squared weighted hourly means -> daily medians (3.85).
+
+    For an arbitrary place the nearest stations should dominate: each
+    location's hourly values are weighted by 1/d^2 (distances clamped to
+    [100m, 25km]), hours are combined into a weighted mean, and the daily
+    value is the median of hourly means — mirroring _from_openaq's daily
+    median semantics with distance weighting instead of equal records.
+    """
+    medians, stations, hours = {}, set(), set()
+    for aqi_name, frames in per_param.items():
+        combined = pd.concat(frames, ignore_index=True)
+        dist = combined["location_id"].map(dist_by_loc).fillna(25000.0).astype(float)
+        combined = combined.assign(weight=1.0 / np.clip(dist, 100.0, 25000.0) ** 2)
+        combined["Hour"] = combined["Timestamp"].dt.floor("h")
+        combined["vw"] = combined["value_ugm3"] * combined["weight"]
+        sums = combined.groupby("Hour").agg(vw=("vw", "sum"), w=("weight", "sum"))
+        medians[aqi_name] = float((sums["vw"] / sums["w"]).median())
+        if aqi_name == "PM2.5":
+            stations = set(combined["location_id"].unique())
+            hours = set(combined["Hour"].unique())
+    return medians, stations, hours
+
+
+def _from_openaq_global(place, date_obj):
+    """Worldwide measured path: OpenAQ stations near arbitrary coordinates,
+    combined by inverse-distance weighting (Level 3.85)."""
+    if not openaq_mod.is_configured():
+        return None
+    try:
+        locations = openaq_mod.fetch_locations_near(place["lat"], place["lon"], pages=2)
+    except Exception:
+        return None
+    if locations.empty:
+        return None
+    locations = _fresh_locations(locations, date_obj)
+    per_param = _openaq_day_frames(locations, date_obj)
+    if not per_param or ("PM2.5" not in per_param and "PM10" not in per_param):
+        return None
+    dist_by_loc = {}
+    if "distance_m" in locations.columns:
+        dist_by_loc = dict(zip(locations["location_id"], locations["distance_m"]))
+    medians, stations, hours = _idw_daily_medians(per_param, dist_by_loc)
+    used = set()
+    for frames in per_param.values():
+        for frame in frames:
+            used.update(frame["location_id"].unique())
+    dists = [float(dist_by_loc[i]) for i in used if dist_by_loc.get(i) is not None]
+    nearest_m = int(round(min(dists))) if dists else None
+    return {"source": "openaq_global", "label": "OpenAQ measured stations (distance-weighted)",
+            "medians_ug": medians, "stations_reporting": len(stations), "hours": len(hours),
+            "nearest_m": nearest_m}
+
+
 def _from_cams(city, date_obj):
+    lat, lon = CITY_COORDS[city]
+    return _from_cams_coords(lat, lon, date_obj)
+
+
+def _from_cams_coords(lat, lon, date_obj):
+    """CAMS fallback for explicit coordinates (Level 3.85: CAMS is global)."""
     today = _today_ist()
     try:
         if date_obj > today:
-            raw = fetch_cams_hourly(city, {"forecast_days": 7})
+            raw = fetch_cams_hourly_coords(lat, lon, {"forecast_days": 7})
             label, source = "CAMS model forecast (Open-Meteo)", "cams_forecast"
         else:
-            raw = fetch_cams_hourly(city, {"start_date": date_obj.isoformat(),
+            raw = fetch_cams_hourly_coords(lat, lon, {"start_date": date_obj.isoformat(),
                                            "end_date": date_obj.isoformat()})
             label, source = "CAMS model archive (Open-Meteo)", "cams_archive"
     except Exception:
@@ -169,11 +248,7 @@ def _from_cams(city, date_obj):
             "stations_reporting": 0, "hours": int(day["Timestamp"].nunique())}
 
 
-def _weather_daily(city, date_obj):
-    try:
-        df = fetch_weather_city(city, date_obj.isoformat(), date_obj.isoformat())
-    except Exception:
-        return None
+def _weather_means(df):
     if df is None or df.empty:
         return None
     means = {}
@@ -184,6 +259,23 @@ def _weather_daily(city, date_obj):
     if "precipitation_mm" in df.columns and df["precipitation_mm"].notna().any():
         means["precipitation_mm"] = round(float(df["precipitation_mm"].sum()), 1)
     return means or None
+
+
+def _weather_daily(city, date_obj):
+    try:
+        df = fetch_weather_city(city, date_obj.isoformat(), date_obj.isoformat())
+    except Exception:
+        return None
+    return _weather_means(df)
+
+
+def _weather_daily_coords(lat, lon, date_obj):
+    """Level 3.85: same daily weather means for explicit coordinates (worldwide)."""
+    try:
+        df = fetch_weather_coords(lat, lon, date_obj.isoformat(), date_obj.isoformat())
+    except Exception:
+        return None
+    return _weather_means(df)
 
 
 def _level1_predict(city, date_obj, medians_ug):
@@ -200,6 +292,35 @@ def _level1_predict(city, date_obj, medians_ug):
         return CATEGORIES[idx]
     except Exception:
         return None
+
+
+def _result_from_fetched(city_label, date_obj, fetched, weather):
+    """NAQI + ML + display assembly shared by build_lookup (India) and
+    build_lookup_global (worldwide) since Level 3.85."""
+    medians_ug = fetched["medians_ug"]
+    aqi_row = dict(medians_ug)
+    if aqi_row.get("CO") is not None:
+        aqi_row["CO"] = aqi_row["CO"] / 1000.0  # µg/m³ -> mg/m³ for NAQI
+    aqi, _idx, category, dominant = compute_aqi(aqi_row)
+    ml_category = _level1_predict(city_label, date_obj, medians_ug)
+    display = []
+    for name in ["PM2.5", "PM10", "NO", "NO2", "NOx", "NH3", "CO", "SO2", "O3"]:
+        if name in medians_ug:
+            if name == "CO":
+                display.append((name, round(medians_ug[name] / 1000.0, 2), "mg/m³"))
+            else:
+                display.append((name, round(medians_ug[name], 1), "µg/m³"))
+    return {
+        "city": city_label, "date": date_obj.isoformat(),
+        "source": fetched["source"], "source_label": fetched["label"],
+        "stations_reporting": fetched["stations_reporting"], "hours": fetched["hours"],
+        "aqi": aqi, "category": category, "dominant": dominant,
+        "advisory": HEALTH_ADVISORY.get(category) if category else None,
+        "ml_category": ml_category,
+        "ml_agrees": (ml_category == category) if (ml_category and category) else None,
+        "pollutants": display,
+        "weather": weather,
+    }
 
 
 def build_lookup(city, date_str):
@@ -245,19 +366,6 @@ def build_lookup(city, date_str):
         if weather_pool is not None:
             weather_pool.shutdown(wait=False)  # submitted future still completes/collects below
 
-    medians_ug = fetched["medians_ug"]
-    aqi_row = dict(medians_ug)
-    if aqi_row.get("CO") is not None:
-        aqi_row["CO"] = aqi_row["CO"] / 1000.0  # µg/m³ -> mg/m³ for NAQI
-    aqi, _idx, category, dominant = compute_aqi(aqi_row)
-    ml_category = _level1_predict(city, date_obj, medians_ug)
-    display = []
-    for name in ["PM2.5", "PM10", "NO", "NO2", "NOx", "NH3", "CO", "SO2", "O3"]:
-        if name in medians_ug:
-            if name == "CO":
-                display.append((name, round(medians_ug[name] / 1000.0, 2), "mg/m³"))
-            else:
-                display.append((name, round(medians_ug[name], 1), "µg/m³"))
     weather = None
     if weather_future is not None:
         try:
@@ -266,16 +374,63 @@ def build_lookup(city, date_str):
             weather = None
         finally:
             weather_pool.shutdown(wait=False)
-    result = {
-        "city": city, "date": date_obj.isoformat(),
-        "source": fetched["source"], "source_label": fetched["label"],
-        "stations_reporting": fetched["stations_reporting"], "hours": fetched["hours"],
-        "aqi": aqi, "category": category, "dominant": dominant,
-        "advisory": HEALTH_ADVISORY.get(category) if category else None,
-        "ml_category": ml_category,
-        "ml_agrees": (ml_category == category) if (ml_category and category) else None,
-        "pollutants": display,
-        "weather": weather,
-    }
+    result = _result_from_fetched(city, date_obj, fetched, weather)
+    _CACHE[cache_key] = (time.monotonic(), result)
+    return result
+
+
+def build_lookup_global(place_query, date_str):
+    """Worldwide report for any place (Level 3.85): geocode -> OpenAQ IDW -> CAMS.
+
+    Raises ValueError for a bad date or an unresolvable place, LookupError
+    when the place resolves but neither source has data for the date. The
+    NAQI/ML computation is the same labelled pipeline as build_lookup; the
+    result's source_label always states exactly which source provided the
+    numbers (measured OpenAQ stations vs CAMS model).
+    """
+    place_text = str(place_query or "").strip()
+    try:
+        date_obj = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        raise ValueError("Please enter a valid date (YYYY-MM-DD).")
+    cache_key = ("global", place_text.lower(), date_str)
+    cached = _CACHE.get(cache_key)
+    if cached is not None and (time.monotonic() - cached[0]) < _CACHE_TTL:
+        return cached[1]
+    place = resolve_place(place_text)
+    if place is None:
+        raise ValueError(f"Could not find place '{place_text}'. Try a city, town or village "
+                         "name, or coordinates like '51.5007,-0.1246'.")
+    weather_pool = None
+    weather_future = None
+    if date_obj <= _today_ist():
+        weather_pool = ThreadPoolExecutor(max_workers=1)
+        weather_future = weather_pool.submit(_weather_daily_coords, place["lat"], place["lon"], date_obj)
+    try:
+        fetched = _from_openaq_global(place, date_obj)
+        if fetched is None:
+            fetched = _from_cams_coords(place["lat"], place["lon"], date_obj)
+        if fetched is None:
+            raise LookupError(
+                f"No air-quality data available near {place['name']} on {date_obj.isoformat()} "
+                "from OpenAQ stations (25 km radius) or the CAMS model. Try a recent date "
+                "(CAMS archive covers recent years; forecasts cover the next 7 days).")
+    finally:
+        if weather_pool is not None:
+            weather_pool.shutdown(wait=False)
+    weather = None
+    if weather_future is not None:
+        try:
+            weather = weather_future.result()
+        except Exception:
+            weather = None
+        finally:
+            weather_pool.shutdown(wait=False)
+    display_name = f"{place['name']}, {place['country']}" if place.get("country") else place["name"]
+    result = _result_from_fetched(display_name, date_obj, fetched, weather)
+    result["is_global"] = True
+    result["place"] = place
+    if fetched.get("nearest_m") is not None:
+        result["nearest_station_m"] = fetched["nearest_m"]
     _CACHE[cache_key] = (time.monotonic(), result)
     return result
