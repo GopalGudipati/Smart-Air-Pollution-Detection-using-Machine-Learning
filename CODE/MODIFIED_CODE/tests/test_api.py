@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.88")
+            self.assertEqual(body["level"], "3.89")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -574,6 +574,28 @@ class TestRouteSweep(unittest.TestCase):
         self.assertGreaterEqual(resp.data.count(b"London, United Kingdom"), 2)
         dash_mock.assert_called_once_with(51.5, -0.12, "London, United Kingdom", force=False)
         latest_mock.assert_called_once()
+
+    def test_live_openaq_auth_error_is_friendly(self):
+        # Level 3.89: a 401 from OpenAQ surfaces as actionable guidance,
+        # not a raw "HTTP Error 401: Unauthorized".
+        hourly = pd.DataFrame({"Timestamp": pd.to_datetime(["2026-12-11 00:00"]), "pm2_5_cams": [10.0]})
+        dashboard = {"hourly": hourly,
+                     "weather_current": {"temperature_2m": 9.0, "relative_humidity_2m": 70.0,
+                                         "wind_speed_10m": 4.0, "surface_pressure": 1005.0},
+                     "aq_current": {"pm2_5": 12.0, "pm10": 18.0, "nitrogen_dioxide": 8.0, "ozone": 30.0},
+                     "fetched_at": "x"}
+        empty_snap = pd.DataFrame({"City": [], "Station Name": [],
+                                   "Timestamp": pd.Series(dtype="datetime64[ns]")})
+        with mock.patch("forecasting.live.get_city_dashboard", return_value=dashboard), \
+             mock.patch("forecasting.live.fetch_all_cities_current", return_value=[]), \
+             mock.patch("forecasting.live.load_snapshot", return_value=empty_snap), \
+             mock.patch("forecasting.openaq.is_configured", return_value=True), \
+             mock.patch("forecasting.openaq.fetch_city_latest_table",
+                        side_effect=Exception("HTTP Error 401: Unauthorized")):
+            resp = CLIENT.get("/live?city=Delhi")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"quota is exhausted", resp.data)
+        self.assertNotIn(b"HTTP Error 401", resp.data)
 
     def test_live_place_unresolvable_message(self):
         empty_snap = pd.DataFrame({"City": [], "Station Name": [],

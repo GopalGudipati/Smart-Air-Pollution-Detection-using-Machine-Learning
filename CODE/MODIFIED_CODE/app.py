@@ -155,6 +155,8 @@ What was fixed vs. the original TK123941 code:
   + SWR latest-table generalised); the 10-city table/map stay the overview.
 - Level 3.88: place marker on the dashboard map -- the geocoded place joins
   the overview map (fitBounds spans it) with its live PM2.5/temp popup.
+- Level 3.89: friendly OpenAQ auth/quota error on the dashboard (401/403 ->
+  "key rejected / quota exhausted" guidance instead of a raw HTTP error).
 """
 import gzip
 import json
@@ -185,7 +187,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.88"
+LEVEL_VERSION = "3.89"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -881,7 +883,13 @@ def live():
                 f"openaq_latest:{city}",
                 lambda: openaq_mod.fetch_city_latest_table(city, force=force), force=force), None
         except Exception as exc:
-            return None, str(exc)
+            text = str(exc)
+            # Level 3.89: key/quota failures read as a raw HTTP error today;
+            # say what to actually check instead.
+            if "401" in text or "403" in text or "Unauthorized" in text:
+                text = ("OpenAQ API key rejected (401/403) — the configured key is invalid or "
+                        "its quota is exhausted. Check OPENAQ_API_KEY on the server.")
+            return None, text
 
     # Level 3.64: the four stages are independent (distinct upstreams/caches),
     # so run them concurrently instead of serially (cold /live was 5.8s).
