@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.69")
+            self.assertEqual(body["level"], "3.70")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -558,6 +558,19 @@ class TestRouteSweep(unittest.TestCase):
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".site-header nav { order: 3; width: 100%", css)
         self.assertIn(".field { flex-basis: auto; }", css)
+
+    def test_print_stylesheet_present(self):
+        # Level 3.70: print hides chrome/forms/map, forces light variables
+        # (incl. from dark theme) and chart-class fills, unbreaks cards.
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        print_block = css[css.index("@media print"):]
+        self.assertIn(".site-header", print_block)
+        self.assertIn("display: none !important", print_block)
+        self.assertIn(':root[data-theme="dark"]', print_block)
+        self.assertIn("--bg: #ffffff", print_block)
+        self.assertIn(".chart-panel", print_block)
+        self.assertIn(".card:has(#map)", print_block)
+        self.assertIn("break-inside: avoid", print_block)
 
     def test_no_legacy_static_assets(self):
         # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)

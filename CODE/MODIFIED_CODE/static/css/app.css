@@ -450,3 +450,35 @@ img.leaflet-marker-icon.leaflet-interactive {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Level 3.70 print: clean report output, light even in dark mode ---------- */
+@media print {
+  :root, :root[data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f2f2;
+    --ink: #000000;
+    --muted: #333333;
+    --line: #bbbbbb;
+    --link: #000000;
+    --accent-soft: #eeeeee;
+    --accent-dark: #000000;
+    --shadow: none;
+    color-scheme: light;
+  }
+  .site-header, .site-footer, .skip-link, form, .btn { display: none !important; }
+  body { background: #ffffff; }
+  .container { max-width: none; padding: 0; }
+  .card { break-inside: avoid; box-shadow: none; }
+  .hero { background: #ffffff; color: #000000; border: 1px solid #bbbbbb; box-shadow: none; }
+  .hero p.lede, .top-strip .label { color: #333333; }
+  .chip { border-color: #bbbbbb; color: #000000; background: #ffffff; }
+  .card:has(#map) { display: none; }
+  .table-wrap { overflow: visible; }
+  .table-wrap-scroll { max-height: none; overflow: visible; }
+  a { color: #000000; }
+  :root[data-theme="dark"] .chart-panel { fill: #ffffff; }
+  :root[data-theme="dark"] .chart-grid { stroke: #cccccc; }
+  :root[data-theme="dark"] .chart-axis { fill: #333333; }
+  :root[data-theme="dark"] .chart-title { fill: #000000; }
+}
