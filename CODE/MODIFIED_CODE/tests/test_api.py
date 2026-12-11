@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.55")
+            self.assertEqual(body["level"], "3.56")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -445,6 +445,25 @@ class TestRouteSweep(unittest.TestCase):
 
     def test_favicon_204(self):
         self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
+
+    def test_home_top_cities_strip(self):
+        # Level 3.56: homepage hero carries snapshot top/bottom city chips.
+        resp = CLIENT.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Highest AQI", resp.data)
+        self.assertIn(b"Chittoor", resp.data)  # worst city in committed home_top_cities.json
+        self.assertIn(b"chip-aqi", resp.data)
+
+    def test_lookup_result_has_severity_meter(self):
+        fake = {"city": "Delhi", "date": "2026-01-01", "aqi": 428, "category": "Severe",
+                "dominant": "PM2.5", "advisory": "Stay indoors.", "source_label": "CPCB measured snapshot",
+                "stations_reporting": 40, "hours": 168, "ml_category": "Very Poor",
+                "ml_agrees": False, "pollutants": [("PM2.5", 260.0, "µg/m³")], "weather": None}
+        with mock.patch("forecasting.lookup.build_lookup", return_value=fake):
+            resp = CLIENT.post("/lookup", data={"city": "Delhi", "date": "2026-01-01"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"aqi-meter", resp.data)
+        self.assertIn(b"result-card", resp.data)
 
     def test_dark_mode_wiring_present(self):
         # Level 3.55: toggle + persisted/OS init in base, dark palette + chart overrides in CSS.

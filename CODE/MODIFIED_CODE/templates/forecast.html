@@ -56,10 +56,12 @@
 {% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
 {% if predicted_category %}
-<div class="card">
+<div class="card result-card aqi-{{ predicted_category|replace(' ', '-') }}">
   <div><span class="big-aqi aqi-{{ predicted_category|replace(' ', '-') }}">{{ predicted_aqi }}</span>
        &mdash; {{ predicted_category }} AQI ({{ selected_city }}, +{{ horizon }}h)
        <span class="badge">{{ predicted_category }}</span></div>
+    <div class="aqi-meter" role="img" aria-label="AQI {{ predicted_aqi }} out of 500"><span class="aqi-marker" style="left: {{ [predicted_aqi, 500]|min / 5 }}%"></span></div>
+    <div class="aqi-meter-scale"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span></div>
   <p>Current AQI at origin {{ origin_time }}: <strong>{{ current_aqi|round(1) }}</strong><br>
      Target time: <strong>{{ target_time }}</strong></p>
   {% if interval %}<p>80% prediction interval: <strong>{{ interval[0] }}&ndash;{{ interval[1] }}</strong> AQI<br>

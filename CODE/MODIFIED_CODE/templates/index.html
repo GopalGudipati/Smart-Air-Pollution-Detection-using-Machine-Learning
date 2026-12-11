@@ -21,6 +21,14 @@
       <button class="btn" type="submit">Get Air Quality</button>
     </div>
   </form>
+  {% if top_cities %}
+  <div class="top-strip">
+    <span class="label">Highest AQI — CPCB snapshot {{ top_cities.date }}</span><br>
+    {% for c in top_cities.worst %}<a class="chip" href="/lookup?city={{ c.city }}&date={{ top_cities.date }}">{{ c.city }} <span class="chip-aqi">{{ c.aqi }}</span> {{ c.category }}</a>{% endfor %}
+    <br><span class="label">Cleanest</span><br>
+    {% for c in top_cities.best %}<a class="chip" href="/lookup?city={{ c.city }}&date={{ top_cities.date }}">{{ c.city }} <span class="chip-aqi">{{ c.aqi }}</span> {{ c.category }}</a>{% endfor %}
+  </div>
+  {% endif %}
 </section>
 
 <div class="grid">

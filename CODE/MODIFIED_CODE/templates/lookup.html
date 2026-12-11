@@ -30,10 +30,14 @@
 {% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
 {% if result %}
-<div class="card">
+<div class="card result-card aqi-{{ result.category|replace(' ', '-') }}">
   <div><span class="big-aqi aqi-{{ result.category|replace(' ', '-') }}">{{ result.aqi }}</span>
        &mdash; {{ result.category }} AQI ({{ result.city }}, {{ result.date }})
        <span class="badge">{{ result.category }}</span></div>
+    {% if result.aqi is not none %}
+    <div class="aqi-meter" role="img" aria-label="AQI {{ result.aqi }} out of 500"><span class="aqi-marker" style="left: {{ [result.aqi, 500]|min / 5 }}%"></span></div>
+    <div class="aqi-meter-scale"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span></div>
+    {% endif %}
   <p>Dominant pollutant: <strong>{{ result.dominant }}</strong><br>
      {{ result.advisory }}</p>
   <p class="note">Data source: <strong>{{ result.source_label }}</strong>

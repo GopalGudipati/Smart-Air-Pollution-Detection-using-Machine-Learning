@@ -41,6 +41,8 @@ What was fixed vs. the original TK123941 code:
 - Level 3.55: dark mode -- persisted toggle (OS preference default, no-flash
   head init), CSS-variable dark palette incl. AQI category colours and SVG
   chart class overrides.
+- Level 3.56: home top-cities snapshot strip, AQI severity meters on result
+  cards, category-accent borders, zebra tables (UI polish pass).
 """
 import json
 import os
@@ -85,7 +87,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.55"
+LEVEL_VERSION = "3.56"
 
 
 def _load_cached_model(path):
@@ -132,6 +134,20 @@ def _session_state(create=True):
             _SESSION_STATES.pop(next(iter(_SESSION_STATES)))
         state = _SESSION_STATES[token] = {}
     return state
+
+
+_HOME_TOP_CACHE = None
+
+
+def _home_top_cities():
+    """Homepage snapshot strip data (Level 3.56): committed JSON, loaded once."""
+    global _HOME_TOP_CACHE
+    if _HOME_TOP_CACHE is None:
+        try:
+            _HOME_TOP_CACHE = json.loads((DATA_DIR / "home_top_cities.json").read_text(encoding="utf-8"))
+        except Exception:
+            _HOME_TOP_CACHE = {}
+    return _HOME_TOP_CACHE
 
 
 def load_saved_pipeline():
@@ -228,7 +244,8 @@ def _not_found(exc):
 def index():
     from forecasting.cities import LOOKUP_CITIES
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
-    return render_template("index.html", cities=LOOKUP_CITIES, today_date=today_str)
+    return render_template("index.html", cities=LOOKUP_CITIES, today_date=today_str,
+                           top_cities=_home_top_cities())
 
 
 @webapp.route("/lookup", methods=["GET", "POST"])
