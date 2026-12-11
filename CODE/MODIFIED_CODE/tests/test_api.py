@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.83")
+            self.assertEqual(body["level"], "3.84")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -552,7 +552,10 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn("mq.addEventListener('change', apply)", base)
         self.assertIn('id="themeColorLight"', base)
         self.assertIn('id="themeColorDark"', base)
-        self.assertIn("Auto theme", base)
+        # Level 3.84: symbols, not names — three inline SVG glyphs in spans.
+        self.assertEqual(base.count("<svg"), 3)
+        self.assertIn('class="t-auto"', base)
+        self.assertNotIn("Light theme</span>", base)
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn('html[data-theme-mode="system"] .theme-toggle .t-auto', css)
         self.assertIn('html[data-theme-mode="dark"] .theme-toggle .t-dark', css)

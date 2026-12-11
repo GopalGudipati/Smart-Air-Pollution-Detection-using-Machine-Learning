@@ -139,6 +139,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.83: ranked multi-city forecast table cached per (mode, horizon)
   -- warm dataset forecasts measured ~2.0s dominated by recomputing the
   identical 130-city ranking per POST. Home lookup form preselects Delhi.
+- Level 3.84: theme toggle is symbol-only -- inline SVG sun/moon/monitor
+  glyphs (currentColor) instead of text labels; mode conveyed by glyph +
+  dynamic aria-label/title tooltip ("Theme: Auto -- toggle dark mode").
 """
 import gzip
 import json
@@ -169,7 +172,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.83"
+LEVEL_VERSION = "3.84"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

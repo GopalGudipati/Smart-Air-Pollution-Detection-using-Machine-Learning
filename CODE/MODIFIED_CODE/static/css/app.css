@@ -328,6 +328,8 @@ html[data-theme-mode="dark"] .theme-toggle .t-dark { display: inline; }
 html[data-theme-mode="system"] .theme-toggle .t-light,
 html[data-theme-mode="system"] .theme-toggle .t-dark { display: none; }
 html[data-theme-mode="system"] .theme-toggle .t-auto { display: inline; }
+/* Level 3.84: symbol-only toggle — inline SVG glyphs instead of text labels. */
+.theme-toggle svg { width: 18px; height: 18px; vertical-align: -3px; }
 
 /* ---------- Level 3.56 polish: category accents, severity meter, home strip ---------- */
 .result-card { border-left: 6px solid var(--cat, var(--line)); }
