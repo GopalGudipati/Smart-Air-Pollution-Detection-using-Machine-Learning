@@ -3,6 +3,7 @@
 Runs in the light CI job too: the Level-1 pipeline is stubbed, so no CatBoost/pyarrow
 unpickling happens here -- CI only needs flask added (see .github/workflows/tests.yml).
 """
+import gzip
 import io
 import re
 import tempfile
@@ -41,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.61")
+            self.assertEqual(body["level"], "3.62")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -445,6 +446,24 @@ class TestRouteSweep(unittest.TestCase):
 
     def test_favicon_204(self):
         self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
+
+    def test_gzip_compression(self):
+        # Level 3.62: gzip only when accepted, only for bodies >= 1 KB;
+        # decompressed body must be byte-identical to the identity response.
+        plain = CLIENT.get("/")
+        self.assertNotIn("gzip", plain.headers.get("Content-Encoding", ""))
+        gz = CLIENT.get("/", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(gz.headers.get("Content-Encoding"), "gzip")
+        self.assertIn("Accept-Encoding", gz.headers.get("Vary", ""))
+        self.assertEqual(gzip.decompress(gz.data), plain.data)
+        self.assertLess(len(gz.data), len(plain.data) // 2)
+        # Static files arrive as passthrough file iterators and must compress too.
+        css_plain = CLIENT.get("/static/css/app.css")
+        css_gz = CLIENT.get("/static/css/app.css", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(css_gz.headers.get("Content-Encoding"), "gzip")
+        self.assertEqual(gzip.decompress(css_gz.data), css_plain.data)
+        small = CLIENT.get("/healthz", headers={"Accept-Encoding": "gzip"})
+        self.assertNotIn("gzip", small.headers.get("Content-Encoding", ""))
 
     def test_robots_and_sitemap(self):
         # Level 3.58: crawlers' unconditional requests no longer 404.

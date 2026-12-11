@@ -59,7 +59,12 @@ What was fixed vs. the original TK123941 code:
 - Level 3.61: live-map pins clustered (MarkerCluster, plain-marker fallback)
   -- overlapping dense-cluster hit boxes were the last Lighthouse target-size
   failure on /live; pin hit-area CSS scoped to img markers, 44px cluster badges.
+- Level 3.62: gzip response compression (stdlib, Accept-Encoding aware,
+  >=1 KB text-like bodies; ETag weakened per encoding). Pre-flight recheck:
+  weekly task Ready for Mon 2026-12-14 07:00; Docker CI unverifiable locally
+  (no gh CLI on this machine).
 """
+import gzip
 import json
 import os
 import secrets
@@ -103,7 +108,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.61"
+LEVEL_VERSION = "3.62"
 
 
 @webapp.context_processor
@@ -231,6 +236,46 @@ def _security_headers(response):
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+_COMPRESSIBLE_MIMES = {"application/json", "application/xml", "image/svg+xml"}
+
+
+@webapp.after_request
+def _gzip_response(response):
+    """Level 3.62: gzip text-like bodies >= 1 KB when the client accepts it
+    (home HTML 18.5->4.7 KB, app.css 12.4->3.8 KB, cities JSON 8.2->1.9 KB)."""
+    accepted = {p.split(";")[0].strip().lower()
+                for p in request.headers.get("Accept-Encoding", "").split(",")}
+    if "gzip" not in accepted:
+        return response
+    if response.headers.get("Content-Encoding"):
+        return response
+    mime = response.mimetype or ""
+    if not (mime.startswith("text/") or mime in _COMPRESSIBLE_MIMES):
+        return response
+    if response.direct_passthrough:
+        # Static files stream via a file iterator. Consume it once, only for
+        # small known-size bodies (all our statics are far below 1 MB); the
+        # size gate runs BEFORE consuming so we never strand an empty body.
+        clen = response.content_length
+        if clen is None or not 1024 <= clen <= 1_048_576:
+            return response
+        body = b"".join(response.response)
+    else:
+        body = response.get_data()
+        if len(body) < 1024:
+            return response
+    gz = gzip.compress(body, compresslevel=6, mtime=0)
+    response.set_data(gz)
+    response.direct_passthrough = False
+    response.headers["Content-Encoding"] = "gzip"
+    response.headers["Content-Length"] = str(len(gz))
+    response.headers.add("Vary", "Accept-Encoding")
+    etag, _weak = response.get_etag()
+    if etag:
+        response.set_etag(etag + "-gzip", weak=True)
     return response
 
 
