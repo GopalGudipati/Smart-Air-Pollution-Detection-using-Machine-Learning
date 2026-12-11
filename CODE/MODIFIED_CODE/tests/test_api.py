@@ -277,6 +277,11 @@ class TestForecastApi(unittest.TestCase):
                                                    "horizon": "24", "group": "general"})
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"321.5", resp.data)
+        # Level 3.38: the interval block must render when the helper returns one
+        # (real-models HTML snapshot probe verified locally; this keeps it in CI).
+        self.assertIn(b"80% prediction interval", resp.data)
+        self.assertIn(b"280.0", resp.data)
+        self.assertIn(b"fake note", resp.data)
 
 
 class TestSessionIsolation(unittest.TestCase):

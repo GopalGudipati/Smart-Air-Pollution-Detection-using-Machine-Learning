@@ -44,6 +44,7 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.35 — Weekly Task Scheduler enabled** | `\SmartAirPollutionWeekly` created + verified: Mondays 07:00 runs `weekly_update.ps1 -Push` (ingest incl. stations → retrain → blend re-eval → tests gate → commit/push). First run Mon 2026-12-14. | Task Scheduler (machine state), `README_LEVEL335.md` |
 | **3.36 — E2E upload-flow tests + pandas-3 date fix** | First end-to-end coverage of `/load→/preprocess→/model→/prediction` (with artifact backup/restore) caught a real bug: pandas-3 `dayfirst` inference corrupts ISO dates (swap + 60% NaT drops) — fixed with ISO8601-first parsing. 68 tests. | `ml_pipeline.py`, `tests/test_e2e_flow.py`, `README_LEVEL336.md` |
 | **3.37 — Dependency bounds + warning audit** | Tested-major upper bounds in requirements/Dockerfile/CI (the pandas-3 date bug entered via unbounded pins); full suite clean under Future/Deprecation-as-errors; Docker image rebuilt + smoked under the pins. | `requirements.txt`, `Dockerfile`, `.github/workflows/tests.yml`, `README_LEVEL337.md` |
+| **3.38 — Pre-flight verification** | Live probes before first automated weekly run: HTML snapshot-interval rendering works (now CI-asserted) and the weekly station loop tolerates a failing city (warns, continues, succeeds on the next). No behaviour change. | `tests/test_api.py`, `README_LEVEL338.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
