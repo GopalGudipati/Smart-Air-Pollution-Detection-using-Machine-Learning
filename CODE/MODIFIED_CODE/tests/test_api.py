@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.67")
+            self.assertEqual(body["level"], "3.68")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -534,6 +534,20 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("transition: none !important", css)
         self.assertIn("animation: none !important", css)
+
+    def test_layout_overhaul_present(self):
+        # Level 3.68: 1240px shell, no-wrap header, split result rows,
+        # wide home cards, taller map (CSS) + split wrappers in templates.
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("max-width: 1240px", css)
+        self.assertIn(".split", css)
+        self.assertIn(".grid-cards", css)
+        self.assertIn("#map { height: 440px", css)
+        for name in ("lookup.html", "forecast.html"):
+            tpl = (app_module.BASE_DIR / "templates" / name).read_text(encoding="utf-8")
+            self.assertIn('class="split"', tpl, name)
+        index = (app_module.BASE_DIR / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("grid grid-cards", index)
 
     def test_no_legacy_static_assets(self):
         # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)

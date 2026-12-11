@@ -30,6 +30,7 @@
 {% if msg %}<p class="alert alert-warn" role="alert"><strong>{{ msg }}</strong></p>{% endif %}
 
 {% if result %}
+<div class="split">
 <div class="card result-card aqi-{{ result.category|replace(' ', '-') }}">
   <div><span class="big-aqi aqi-{{ result.category|replace(' ', '-') }}">{{ result.aqi }}</span>
        &mdash; {{ result.category }} AQI ({{ result.city }}, {{ result.date }})
@@ -62,6 +63,7 @@
       </tbody>
     </table>
   </div>
+</div>
 </div>
 
 {% if result.weather %}

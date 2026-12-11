@@ -70,6 +70,7 @@
   <p class="note">{{ mode_note }}</p>
 </div>
 
+<div class="split">
 {% if cities_table %}
 <div class="card">
   <h2>All cities &mdash; blended +{{ horizon }}h forecast ({{ selected_mode }} mode)</h2>
@@ -100,6 +101,7 @@
       </tbody>
     </table>
   </div>
+</div>
 </div>
 {% endif %}
 {% endblock %}
