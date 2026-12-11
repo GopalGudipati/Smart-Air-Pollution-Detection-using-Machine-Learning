@@ -5,7 +5,8 @@ The app is container-ready (Dockerfile + Gunicorn in `CODE/MODIFIED_CODE/`). Two
 ## Option A — Render (recommended, free tier)
 1. Create / sign in to a free account at <https://dashboard.render.com> (the GitHub button works with your `GOPAL715` account).
 2. **New → Blueprint** → connect `GOPAL715/Smart-Air-Pollution-Detection-using-Machine-Learning` → **Apply**.
-   Render reads `render.yaml` at the repo root (Docker service on the free plan, health check `/lookup`).
+   Render reads `render.yaml` at the repo root (Docker service on the free plan, health check `/healthz` —
+   the Level 3.23 lightweight probe that loads no model/dataset).
    If the Blueprint wizard asks for runtime/path manually instead: Runtime = Docker,
    Dockerfile Path = `./CODE/MODIFIED_CODE/Dockerfile`, Docker Build Context = `./CODE/MODIFIED_CODE`.
 3. In the service's **Environment** tab, set `OPENAQ_API_KEY` to your OpenAQ key (same value as your local `.env`).
@@ -16,7 +17,7 @@ The app is container-ready (Dockerfile + Gunicorn in `CODE/MODIFIED_CODE/`). Two
    then `/forecast` (dataset Delhi +24h → 365.7 Very Poor) and `/live`.
 
 Free-plan notes: the service sleeps after ~15 min idle; the first request after sleep takes ~50s while it wakes
-(model/data load). Health check path `/lookup` keeps deploys honest. No cron/background jobs run on Render —
+(model/data load). Health check path `/healthz` (Level 3.23; loads no model/dataset) keeps deploys honest. No cron/background jobs run on Render —
 the weekly accumulation (`scripts/weekly_update.ps1`) stays a local/Task-Scheduler job.
 
 ## Option B — Fly.io (needs flyctl + payment method on file)

@@ -11,6 +11,8 @@ What was fixed vs. the original TK123941 code:
   the old code retrained a DecisionTree on every prediction request and
   printed its result INVERTED (0 as "High Pollution").
 - Duplicate NO2 form field in prediction.html removed; city selected by name.
+- Level 3.23: JSON API (/healthz, /api/v1/lookup, /api/v1/predict, /api/v1/cities),
+  security headers, cached Level-1 pipeline loading, secure-by-default debug flag.
 """
 import json
 import os
@@ -20,9 +22,9 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
-from aqi import CATEGORIES, HEALTH_ADVISORY, SENSITIVE_GROUPS, advisory_for
+from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
 from ml_pipeline import FEATURES, NUMERIC_FEATURES, preprocess_dataframe, time_split, train_and_evaluate
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -38,6 +40,7 @@ _FORECAST_CACHE = {}
 webapp = Flask(__name__)
 STATE = {}  # uploaded dataframe + splits for this session (set by /load, /preprocess)
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
+LEVEL_VERSION = "3.23"
 
 
 def _load_cached_model(path):
@@ -55,11 +58,67 @@ def _load_cached_model(path):
     return _FORECAST_CACHE[path]
 
 
+def _evict_cached_model(path):
+    """Drop a cached pipeline so the next load re-reads the file (used after /model retrains)."""
+    _FORECAST_CACHE.pop(path, None)
+
+
 def load_saved_pipeline():
+    # Level 3.23: go through the bounded _load_cached_model cache instead of a fresh
+    # joblib.load on every prediction request (the forecast routes already did this;
+    # /prediction re-unpickled the full CatBoost pipeline per click).
     for path in (LAST_MODEL, DEFAULT_MODEL):
         if path.exists():
-            return joblib.load(path)
+            return _load_cached_model(path)
     return STATE.get("pipeline")
+
+
+def _day_of_week(ts):
+    """Weekday (Mon=0) across pandas versions: dayofweek deprecated in pandas 3, day_of_week new in 2.2."""
+    try:
+        return ts.day_of_week
+    except AttributeError:
+        return ts.dayofweek
+
+
+def _predict_category(pipeline, row):
+    """Run a saved Level-1 pipeline on one feature row (shared by /prediction and the JSON API).
+
+    Returns (category_name, confidence|None). CatBoost pipelines return a 2-D array
+    from predict(); ravel() handles every model type.
+    """
+    features = pd.DataFrame([row])[FEATURES]
+    category_idx = int(np.asarray(pipeline.predict(features)).ravel()[0])
+    probability = None
+    if hasattr(pipeline, "predict_proba"):
+        try:
+            probability = float(pipeline.predict_proba(features)[0][category_idx])
+        except Exception:
+            probability = None
+    return CATEGORIES[category_idx], probability
+
+
+@webapp.after_request
+def _security_headers(response):
+    """Level 3.23 hardening: clickjacking/MIME-sniffing/referrer leaks + a CSP that
+    allows exactly what the templates already load (Leaflet+OSM tiles on /live,
+    Google Fonts, inline scripts/styles from the legacy template)."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+        "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org; "
+        "connect-src 'self' https://tile.openstreetmap.org; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    if request.path.startswith("/api/") or request.path == "/healthz":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 @webapp.route("/")
@@ -163,6 +222,7 @@ def model():
         STATE["pipeline"] = pipeline
         MODEL_DIR.mkdir(exist_ok=True)
         joblib.dump(pipeline, LAST_MODEL)
+        _evict_cached_model(LAST_MODEL)  # never serve the pre-retrain pipeline from cache
         METRICS_FILE.write_text(json.dumps(metrics, indent=2))
         msg = (f"{metrics['algorithm']} — Accuracy: {metrics['accuracy'] * 100:.2f}%, "
                f"F1 (macro): {metrics['f1_macro']:.3f}, Precision (macro): {metrics['precision_macro']:.3f}, "
@@ -184,7 +244,7 @@ def prediction():
         date_value = request.form.get("date") or pd.Timestamp.today().strftime("%Y-%m-%d")
         parsed_date = pd.to_datetime(date_value)
         row = {"City": request.form["city"],
-               "month": parsed_date.month, "dayofweek": parsed_date.dayofweek}
+               "month": parsed_date.month, "dayofweek": _day_of_week(parsed_date)}
         for field in NUMERIC_FEATURES:
             if field in ("month", "dayofweek"):
                 continue
@@ -192,16 +252,7 @@ def prediction():
     except (KeyError, ValueError) as exc:
         return render_template("prediction.html",
                                msg=f"Please fill every field with a valid number/date (problem: {exc}).")
-    features = pd.DataFrame([row])[FEATURES]
-    # CatBoost returns a 2-D array from predict(); ravel() handles every model type.
-    category_idx = int(np.asarray(pipeline.predict(features)).ravel()[0])
-    category = CATEGORIES[category_idx]
-    probability = None
-    if hasattr(pipeline, "predict_proba"):
-        try:
-            probability = float(pipeline.predict_proba(features)[0][category_idx])
-        except Exception:
-            probability = None
+    category, probability = _predict_category(pipeline, row)
     msg = f"Predicted AQI Category: {category}"
     if probability is not None:
         msg += f" (confidence {probability * 100:.1f}%)"
@@ -468,6 +519,130 @@ def live():
         openaq_error=openaq_error)
 
 
+@webapp.route("/healthz")
+@webapp.route("/api/v1/healthz")
+def healthz():
+    """Level 3.23: lightweight liveness probe for Render/Fly health checks.
+
+    Deliberately loads NO model and NO dataset -- it only checks that the web
+    process is up and that the committed artifacts exist on disk, so a probe
+    can never OOM the 512 MB free-tier worker (the old probe path was /lookup).
+    """
+    try:
+        from forecasting.openaq import is_configured
+        openaq_configured = bool(is_configured())
+    except Exception:
+        openaq_configured = False
+    return jsonify({
+        "status": "ok",
+        "level": LEVEL_VERSION,
+        "timestamp": pd.Timestamp.now(tz="Asia/Kolkata").isoformat(),
+        "openaq_configured": openaq_configured,
+        "artifacts": {
+            "level1_model_present": LAST_MODEL.exists() or DEFAULT_MODEL.exists(),
+            "forecast_h24_present": (FORECAST_MODEL_DIR / "forecast_model_h24.joblib").exists(),
+            "hourly_dataset_present": HOURLY_DATA.exists(),
+        },
+    })
+
+
+@webapp.route("/api/v1/cities")
+def api_cities():
+    """Level 3.23: the 10 forecast cities with coordinates (for maps/clients)."""
+    from forecasting.cities import CITY_COORDS
+    return jsonify({
+        "cities": list(CITY_COORDS.keys()),
+        "coordinates": {city: {"lat": lat, "lon": lon} for city, (lat, lon) in CITY_COORDS.items()},
+    })
+
+
+@webapp.route("/api/v1/lookup")
+def api_lookup():
+    """Level 3.23: JSON twin of /lookup -- same build_lookup() report, machine-readable.
+
+    GET /api/v1/lookup?city=Delhi&date=2026-01-01   (date defaults to today, IST)
+    400 = bad city/date, 404 = no data source has that city+date.
+    """
+    from forecasting.lookup import build_lookup
+
+    city = request.args.get("city", "Delhi")
+    date_str = request.args.get("date") or pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+    try:
+        result = build_lookup(city, date_str)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    payload = dict(result)
+    payload["pollutants"] = [
+        {"pollutant": name, "value": value, "unit": unit}
+        for name, value, unit in result["pollutants"]
+    ]
+    return jsonify(payload)
+
+
+@webapp.route("/api/v1/predict", methods=["POST"])
+def api_predict():
+    """Level 3.23: JSON twin of the /prediction form (saved Level-1 pipeline).
+
+    Body (JSON): {"city": "Delhi", "date": "2026-01-01", "PM10": ..., "NO": ...,
+    "NO2": ..., "NOx": ..., "NH3": ..., "CO": ..., "SO2": ..., "O3": ...,
+    "Benzene": ..., "Toluene": ..., "Xylene": ...}
+    Units: ug/m3 for every pollutant except CO (mg/m3) -- same as the training
+    data and the HTML form. PM2.5 is accepted optionally; it is excluded from
+    the model features (leakage) but used to also return the measured NAQI.
+    400 = missing/invalid/non-numeric field, 503 = no trained model on the server.
+    """
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Expected a JSON object body with city, date and pollutant fields."}), 400
+    bad_fields = []
+    city = payload.get("city")
+    if not isinstance(city, str) or not city.strip():
+        bad_fields.append("city")
+        city = None
+    try:
+        parsed_date = pd.to_datetime(payload.get("date") or pd.Timestamp.now(tz="Asia/Kolkata").date())
+        if pd.isna(parsed_date):
+            raise ValueError("unparseable date")
+    except (TypeError, ValueError):
+        bad_fields.append("date")
+        parsed_date = None
+    row = {}
+    for field in NUMERIC_FEATURES:
+        if field in ("month", "dayofweek"):
+            continue
+        try:
+            row[field] = float(payload[field])
+        except (KeyError, TypeError, ValueError):
+            bad_fields.append(field)
+    if bad_fields:
+        return jsonify({"error": "Missing or invalid field(s); all of city and the 11 pollutant "
+                                  "features are required numbers.",
+                        "missing_or_invalid": bad_fields}), 400
+    pipeline = load_saved_pipeline()
+    if pipeline is None:
+        return jsonify({"error": "No trained model found on this server. Run train.py first."}), 503
+    row.update({"City": city, "month": parsed_date.month, "dayofweek": _day_of_week(parsed_date)})
+    category, probability = _predict_category(pipeline, row)
+    body = {
+        "category": category,
+        "confidence": round(probability, 4) if probability is not None else None,
+        "advisory": HEALTH_ADVISORY[category],
+        "city": city,
+        "date": str(parsed_date.date()),
+    }
+    naqi_inputs = {p: payload[p] for p in NAQI_POLLUTANTS if p in payload}
+    if naqi_inputs:
+        aqi_value, _idx, naqi_category, dominant = compute_aqi(naqi_inputs)
+        if aqi_value is not None:
+            body["naqi"] = {"aqi": aqi_value, "category": naqi_category,
+                            "dominant_pollutant": dominant}
+    return jsonify(body)
+
+
 if __name__ == "__main__":
+    # Secure by default (Level 3.23): the Werkzeug debugger/reloader only when
+    # FLASK_DEBUG=1 is set explicitly. Docker/Render already set FLASK_DEBUG=0.
     webapp.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"),
-               debug=os.environ.get("FLASK_DEBUG", "1") == "1", port=5000)
+               debug=os.environ.get("FLASK_DEBUG", "0") == "1", port=5000)

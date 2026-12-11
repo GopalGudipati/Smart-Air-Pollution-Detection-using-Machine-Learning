@@ -8,7 +8,7 @@ services:
     dockerfilePath: ./CODE/MODIFIED_CODE/Dockerfile
     dockerContext: ./CODE/MODIFIED_CODE
     plan: free
-    healthCheckPath: /lookup
+    healthCheckPath: /healthz  # Level 3.23: lightweight probe (loads no model/dataset)
     envVars:
       - key: FLASK_DEBUG
         value: "0"

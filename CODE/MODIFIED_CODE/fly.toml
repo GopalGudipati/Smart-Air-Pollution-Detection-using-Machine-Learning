@@ -14,6 +14,14 @@ app = "smart-air-pollution-detection"
   auto_start_machines = true
   min_machines_running = 0
 
+# Level 3.23: probe the lightweight /healthz (no model/dataset load) instead of a page route.
+[[http_service.checks]]
+  path = "/healthz"
+  grace_period = "10s"
+  interval = "30s"
+  timeout = "5s"
+  unhealthy_threshold = 3
+
 [[vm]]
   memory = "1gb"
   cpu_kind = "shared"

@@ -28,6 +28,8 @@ using Machine Learning Models"*, then corrected and extended through four levels
 | **3.19 — Station-level analysis** | Per-location OpenAQ series preserved (Delhi: 30 stations, median within-city hourly IQR 78 AQI) with a `/live` station-extremes card; docs regenerated again. | `forecasting/station_ingest.py`, `README_LEVEL319.md` |
 | **3.20 — UI polish** | Shared `modern-ui.css` for legacy pages (contrast, solid inputs), `lang`/aria-labels (Lighthouse `/prediction` 0.79→1.00 accessibility), consistent navs everywhere, view-header visibility fix. Tagged **v1.3.0**. | `static/css/modern-ui.css`, `README_LEVEL320.md` |
 | **3.21 — Location+date lookup** | Homepage/`/lookup` asks only city + date; system fetches CPCB snapshot/OpenAQ/CAMS itself (labelled) and reports NAQI, pollutants, weather, ML prediction. Tagged **v1.4.0**. | `forecasting/lookup.py`, `templates/lookup.html` |
+| **3.22 — Deployed on Render + 512MB hardening** | Live at smart-air-pollution-detection.onrender.com; bounded model cache + float32 dataset loads fix free-tier OOM/502s. | `README_LEVEL322.md`, `render.yaml`, `DEPLOY.md` |
+| **3.23 — JSON API + production hardening** | `/healthz` lightweight probe (Render/Fly health checks), `/api/v1/lookup` + `/api/v1/predict` + `/api/v1/cities` JSON twins of the HTML flows, security headers/CSP, cached Level-1 pipeline, secure-by-default debug. | `app.py`, `tests/test_api.py`, `notebooks/14_json_api.ipynb`, `README_LEVEL323.md` |
 
 Full details, verified result tables, and limitations per level:
 `CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
@@ -41,6 +43,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python app.py        # http://127.0.0.1:5000  ( /prediction · /forecast · /live )
+# Dev convenience (auto-reload + debugger):  $env:FLASK_DEBUG=1; python app.py
 ```
 
 Or with Docker (verified, Gunicorn): `docker build -t smart-air-pollution:level38 .` then
@@ -76,6 +79,6 @@ CODE/
   MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
     app.py  aqi.py  ml_pipeline.py  train.py
     forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation
+    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API
     templates/  static/  models/  models_forecast/  data/
 ```

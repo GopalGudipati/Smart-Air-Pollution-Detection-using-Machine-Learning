@@ -23,10 +23,11 @@ jobs:
         with:
           python-version: "3.12"
       # Light deps only: unit tests cover NAQI/features/OpenAQ parsing; sklearn+joblib are
-      # needed by the accumulation-loader test's import chain (retrain_extended), but the
-      # heavy training stack (catboost/pyarrow/flask) is deliberately not installed.
+      # needed by the accumulation-loader test's import chain (retrain_extended), and flask
+      # by the Level-3.23 API tests (app import + test_client, pipelines stubbed),
+      # but the heavy training stack (catboost/pyarrow) is deliberately not installed.
       - name: Install test dependencies
-        run: pip install pandas numpy scikit-learn joblib
+        run: pip install pandas numpy scikit-learn joblib flask
       - name: Run unit tests
         working-directory: CODE/MODIFIED_CODE
         run: python -m unittest discover -s tests -v
