@@ -42,7 +42,15 @@ $archiveDir = Join-Path $Root "data\archive"
 New-Item -ItemType Directory -Force $archiveDir | Out-Null
 $currentSegment = Join-Path $Root "data\hourly_openaq_extended.csv.gz"
 if (Test-Path $currentSegment) {
-    $week = Get-Date -Format "yyyy-'W'ww"
+    # ISO week label via the Thursday rule. The previous Get-Date -Format "yyyy-'W'ww"
+    # produced a literal "2026-Www" filename under Windows PowerShell 5.1 (no "ww"
+    # expansion, and System.Globalization.ISOWeek is unavailable there) -- Level 3.26.
+    $d = Get-Date
+    $thursday = $d.AddDays(3 - (([int]$d.DayOfWeek + 6) % 7))
+    $jan1 = Get-Date -Date "$($thursday.Year)-01-01"
+    $firstThursday = $jan1.AddDays(3 - (([int]$jan1.DayOfWeek + 6) % 7))
+    $weekNum = [int](($thursday - $firstThursday).TotalDays / 7) + 1
+    $week = "{0}-W{1:D2}" -f $thursday.Year, $weekNum
     $dest = Join-Path $archiveDir "hourly_openaq_${week}.csv.gz"
     if (-not (Test-Path $dest)) {
         Copy-Item $currentSegment $dest
