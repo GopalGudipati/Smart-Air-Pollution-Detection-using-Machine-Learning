@@ -1,5 +1,7 @@
 """Level-3.40 retry tests for forecasting.live._fetch_json (mocked urlopen, no network)."""
 import json
+import threading
+import time
 import unittest
 import urllib.error
 from unittest import mock
@@ -62,6 +64,53 @@ class TestFetchJsonRetry(unittest.TestCase):
                 live_mod._fetch_json("http://example.test/x")
             self.assertEqual(urlopen.call_count, 1)
             sleep.assert_not_called()
+
+
+def _city_payloads():
+    weather = {"current": {"temperature_2m": 25.0},
+               "hourly": {"time": ["2026-01-01T00:00"], "temperature_2m": [25.0],
+                          "relative_humidity_2m": [40.0], "wind_speed_10m": [5.0],
+                          "wind_direction_10m": [180.0], "surface_pressure": [1000.0],
+                          "precipitation": [0.0]}}
+    air = {"current": {"pm2_5": 42.0},
+           "hourly": {"time": ["2026-01-01T00:00"], "pm2_5": [42.0], "pm10": [60.0],
+                      "nitrogen_dioxide": [10.0], "ozone": [20.0],
+                      "sulphur_dioxide": [2.0], "carbon_monoxide": [300.0]}}
+    return weather, air
+
+
+class TestFetchCityLiveParallel(unittest.TestCase):
+    """Level 3.73: weather and air-quality fetches run concurrently."""
+
+    def test_pair_fetched_on_parallel_threads(self):
+        weather, air = _city_payloads()
+        seen = []
+
+        def fake_fetch(url, timeout=60):
+            seen.append((threading.get_ident(), "air" if "air-quality" in url else "weather"))
+            time.sleep(0.05)
+            return air if "air-quality" in url else weather
+
+        with mock.patch.object(live_mod, "_fetch_json", side_effect=fake_fetch):
+            result = live_mod.fetch_city_live("Delhi", forecast_days=1)
+        self.assertEqual(result["city"], "Delhi")
+        self.assertEqual(result["weather_current"]["temperature_2m"], 25.0)
+        self.assertEqual(result["aq_current"]["pm2_5"], 42.0)
+        self.assertEqual(len(result["hourly"]), 1)
+        self.assertGreaterEqual(len({ident for ident, _ in seen}), 2)
+        self.assertEqual({kind for _, kind in seen}, {"weather", "air"})
+
+    def test_weather_error_surfaces_first(self):
+        _, air = _city_payloads()
+
+        def fake_fetch(url, timeout=60):
+            if "air-quality" in url:
+                return air
+            raise RuntimeError("weather down")
+
+        with mock.patch.object(live_mod, "_fetch_json", side_effect=fake_fetch):
+            with self.assertRaisesRegex(RuntimeError, "weather down"):
+                live_mod.fetch_city_live("Delhi", forecast_days=1)
 
 
 if __name__ == "__main__":

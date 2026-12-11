@@ -108,10 +108,17 @@ def fetch_city_live(city, forecast_days=7):
         "latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
         "current": aq_vars, "hourly": aq_vars, "forecast_days": forecast_days,
     }
-    weather = _fetch_json("https://api.open-meteo.com/v1/forecast?"
-                          + urllib.parse.urlencode(weather_params))
-    air = _fetch_json("https://air-quality-api.open-meteo.com/v1/air-quality?"
-                      + urllib.parse.urlencode(aq_params))
+    weather_url = ("https://api.open-meteo.com/v1/forecast?"
+                   + urllib.parse.urlencode(weather_params))
+    air_url = ("https://air-quality-api.open-meteo.com/v1/air-quality?"
+               + urllib.parse.urlencode(aq_params))
+    # Level 3.73: fetch the independent weather/AQ pair concurrently (error
+    # precedence unchanged: the weather result/exception surfaces first).
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        weather_future = pool.submit(_fetch_json, weather_url)
+        air_future = pool.submit(_fetch_json, air_url)
+        weather = weather_future.result()
+        air = air_future.result()
 
     def hourly_frame(payload, rename):
         df = pd.DataFrame(payload.get("hourly", {})).rename(columns=rename)
