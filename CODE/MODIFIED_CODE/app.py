@@ -114,6 +114,11 @@ What was fixed vs. the original TK123941 code:
   Dockerfile, CI workflows, render.yaml, DEPLOY.md) verified free of
   removed-route references (guard test); docs-generator present-tense
   upload/CSV-export/session prose corrected; docker example tags -> latest.
+- Level 3.77: Cache-Control: private, no-cache on HTML pages (API/healthz
+  remain no-store) so shared caches cannot serve stale per-request result
+  pages. (OpenAQ location pagination investigated for parallel fetch and
+  deliberately left sequential: the 1.1s pacing lock serializes starts
+  anyway and prefetching wastes quota slots on short totals.)
 """
 import gzip
 import json
@@ -143,7 +148,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.76"
+LEVEL_VERSION = "3.77"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -243,6 +248,10 @@ def _security_headers(response):
                                     "max-age=31536000; includeSubDomains")
     if request.path.startswith("/api/") or request.path == "/healthz":
         response.headers.setdefault("Cache-Control", "no-store")
+    elif (response.mimetype or "").startswith("text/html"):
+        # Level 3.77: HTML result pages are computed per request (city/date/
+        # mode); keep shared caches from serving one visitor a stale page.
+        response.headers.setdefault("Cache-Control", "private, no-cache")
     return response
 
 

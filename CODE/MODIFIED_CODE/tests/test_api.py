@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.76")
+            self.assertEqual(body["level"], "3.77")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -52,6 +52,9 @@ class TestHealthz(unittest.TestCase):
         self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
         self.assertIn("frame-ancestors 'none'", resp.headers.get("Content-Security-Policy", ""))
         self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+        # Level 3.77: HTML pages are private/no-cache (per-request results),
+        # while /healthz above keeps the stricter no-store.
+        self.assertEqual(CLIENT.get("/").headers.get("Cache-Control"), "private, no-cache")
 
     def test_csp_fonts_removed_and_hsts_gate(self):
         # Level 3.63: no template loads webfonts (system stack since 3.54),
