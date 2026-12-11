@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.54")
+            self.assertEqual(body["level"], "3.55")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -445,6 +445,16 @@ class TestRouteSweep(unittest.TestCase):
 
     def test_favicon_204(self):
         self.assertEqual(CLIENT.get("/favicon.ico").status_code, 204)
+
+    def test_dark_mode_wiring_present(self):
+        # Level 3.55: toggle + persisted/OS init in base, dark palette + chart overrides in CSS.
+        base = (app_module.BASE_DIR / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertIn('id="themeToggle"', base)
+        self.assertIn("localStorage", base)
+        self.assertIn("prefers-color-scheme: dark", base)
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn('[data-theme="dark"]', css)
+        self.assertIn(".chart-forecast", css)
 
     def test_no_legacy_template_chrome(self):
         # Level 3.54 UI rewrite: no FreeHTML5/gtco/modern-ui leftovers in any template.

@@ -38,6 +38,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.54: entire UI rewritten -- shared base template + hand-rolled app.css
   design system replacing the FreeHTML5/Bootstrap-3 chrome on all 9 pages;
   SVG chart palette recoloured for the light theme.
+- Level 3.55: dark mode -- persisted toggle (OS preference default, no-flash
+  head init), CSS-variable dark palette incl. AQI category colours and SVG
+  chart class overrides.
 """
 import json
 import os
@@ -82,7 +85,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.54"
+LEVEL_VERSION = "3.55"
 
 
 def _load_cached_model(path):

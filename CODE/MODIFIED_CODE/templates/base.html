@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{% block meta_description %}Smart air pollution detection, forecasting and live monitoring for Indian cities (official CPCB NAQI).{% endblock %}">
   <title>{% block title %}Smart Air Pollution Detector{% endblock %}</title>
+  <script>
+    /* Level 3.55: set theme before first paint (stored choice, else OS preference). */
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (!t) { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+        document.documentElement.dataset.theme = t;
+      } catch (e) { /* private mode etc.: light default via CSS variables */ }
+    })();
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
@@ -19,6 +29,7 @@
         <li><a href="{{ href }}"{% if request.path == href %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>
         {% endfor %}
       </ul>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Toggle dark mode">Dark mode</button>
     </nav>
   </div>
 </header>
@@ -32,5 +43,24 @@
   </div>
 </footer>
 {% block scripts %}{% endblock %}
+<script>
+  /* Level 3.55: dark-mode toggle (persisted; initial state from the head script). */
+  (function () {
+    var b = document.getElementById('themeToggle');
+    if (!b) return;
+    function isDark() { return document.documentElement.dataset.theme === 'dark'; }
+    function sync() {
+      b.setAttribute('aria-pressed', String(isDark()));
+      b.textContent = isDark() ? 'Light mode' : 'Dark mode';
+    }
+    b.addEventListener('click', function () {
+      var next = isDark() ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      sync();
+    });
+    sync();
+  })();
+</script>
 </body>
 </html>
