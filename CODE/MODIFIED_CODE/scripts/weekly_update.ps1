@@ -103,8 +103,15 @@ if ($Push) {
     } else {
         $stamp = Get-Date -Format "yyyy-MM-dd"
         git -C $RepoRoot add -A
+        if ($LASTEXITCODE -ne 0) { throw "git add failed (exit $LASTEXITCODE)" }
         git -C $RepoRoot commit -m "Weekly update ${stamp}: OpenAQ ingestion + extended retrain + blend re-evaluation"
-        git -C $RepoRoot push
+        if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit $LASTEXITCODE)" }
+        # Explicit HEAD refspec + exit checks (Level 3.39): plain `git push` fails when
+        # no upstream is configured, and PowerShell does not throw on native-command
+        # failures -- the pre-fix script printed "Committed and pushed" even when the
+        # push had failed (found by sandbox simulation). Fail loudly instead.
+        git -C $RepoRoot push origin HEAD
+        if ($LASTEXITCODE -ne 0) { throw "git push failed (exit $LASTEXITCODE) -- artifacts are committed locally but NOT pushed; fix the remote/auth and push manually." }
         Write-Host "`nCommitted and pushed weekly update."
     }
 }
