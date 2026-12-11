@@ -1,4 +1,4 @@
-"""Generate updated submission documents (Level 3.13) from the repo's own metrics files.
+"""Generate updated submission documents (Levels 3.13-3.27) from the repo's own metrics files.
 
 Outputs (originals preserved untouched):
   DOCUMENTATION/Air-DOC_UPDATED.docx   full updated project documentation
@@ -151,11 +151,11 @@ def build_documents(tmp: Path):
     )
     p(
         abstract,
-        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Level 3.5-3.12 add measured/live forecast origins, extended retrains, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), and calibrated 80% prediction intervals (coverage 69-82% across horizons on future segments). All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
+        "Level 1 (detection) predicts the official CPCB National AQI category (Good to Severe) from same-hour pollutants using real measured PM2.5 (excluded from features to avoid leakage), per-city median imputation, and a time-based split; CatBoost achieves F1(macro) 0.772 on the held-out final year. Level 2 (forecasting) predicts city-median AQI 1h/24h/72h/168h ahead from CPCB hourly data (2017-2023, 10 cities) plus Open-Meteo ERA5 weather, with CatBoost RMSE 38.3 at +24h on the 2022-23 test segment. Level 3 adds a live dashboard (Open-Meteo weather/CAMS model air quality, honestly labelled) with a measured CPCB station snapshot. Levels 3.5-3.26 add measured/live forecast origins, extended retrains with a weekly measured-data refresh cycle, an OpenAQ v3 live client, blended ML+persistence forecasts (equal blend is worst-case robust across regimes where either component alone fails), calibrated 80% prediction intervals (coverage 69-82% across horizons on future segments), a location+date lookup, a public Render deployment served through a JSON API with per-visitor session isolation. All results were evaluated on future holdout segments (Jan-2026 CPCB snapshot week and Dec-2026 OpenAQ fortnight), including the honest finding that persistence beats the ML model at >=24h on those segments - which is precisely why blending and intervals are deployed.",
     )
     p(
         abstract,
-        "KEYWORDS: Air Quality Index (NAQI), PM2.5 forecasting, CatBoost, time-series split, target leakage, blended forecasting, quantile regression, OpenAQ, CPCB, Flask, Docker, CI.",
+        "KEYWORDS: Air Quality Index (NAQI), PM2.5 forecasting, CatBoost, time-series split, target leakage, blended forecasting, quantile regression, OpenAQ, CPCB, Flask, Docker, Render, JSON API, CI.",
     )
     out_abstract = REPO_ROOT / "ABSTRACT" / "ABSTRACT_UPDATED.docx"
     abstract.save(out_abstract)
@@ -164,7 +164,7 @@ def build_documents(tmp: Path):
     doc = Document()
     t = doc.add_heading("A SMART AIR POLLUTION DETECTOR USING MACHINE LEARNING", level=0)
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.19 (2026)")
+    sub = doc.add_paragraph("Updated Project Documentation — Levels 1 to 3.26 (2026)")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p(
         doc,
@@ -195,7 +195,7 @@ def build_documents(tmp: Path):
     h(doc, "1.4 Scope", 2)
     p(
         doc,
-        "Indian cities (10 dashboard/forecast cities; 26 cities in the Level-1 daily dataset); hourly resolution for forecasting; horizons 1-168 hours; web application with upload-based Level-1 flow and live Level-2/3 pages; reproducible training scripts, unit tests, Docker deployment and CI.",
+        "Indian cities (10 dashboard/forecast cities; 26 cities in the Level-1 daily dataset); hourly resolution for forecasting; horizons 1-168 hours; web application with upload-based Level-1 flow, live Level-2/3 pages, location+date lookup and JSON API; reproducible training scripts, unit tests, Docker deployment and CI.",
     )
 
     h(doc, "2. Literature survey (summary)", 1)
@@ -244,9 +244,9 @@ def build_documents(tmp: Path):
                 "Open-Meteo APIs (labelled model) + CPCB 15-min snapshot (measured), 30-min cache",
             ],
             [
-                "3.5-3.19",
-                "Measured/live origins, extended retrains, OpenAQ live stations, 50% persistence blending, 80% intervals (all horizons), Docker+CI",
-                "Snapshot/OpenAQ segments as future holdouts; α=0.5 blend; q10/q90 CatBoost; Gunicorn; GitHub Actions",
+                "3.5-3.26",
+                "Measured/live origins, extended retrains (weekly refresh), OpenAQ live stations, 50% persistence blending, 80% intervals (all horizons), Docker+CI, location+date lookup, JSON API, per-visitor sessions, public Render deployment",
+                "Snapshot/OpenAQ segments as future holdouts; α=0.5 blend; q10/q90 CatBoost; Gunicorn; Render Blueprint; GitHub Actions; weekly_update.ps1",
             ],
         ],
     )
@@ -269,7 +269,7 @@ def build_documents(tmp: Path):
             "Aggregate to city-hour medians; reindex to a complete hourly grid.",
             "Engineer leakage-safe features (lags, rolling windows, calendar, weather at origin only).",
             "Train/evaluate with time-based splits; benchmark vs persistence and Ridge.",
-            "Blend ML with persistence (α=0.5); attach quantile intervals (+24h).",
+            "Blend ML with persistence (α=0.5); attach quantile intervals (dataset mode, all horizons).",
             "Serve via Flask/Gunicorn (local or Docker); refresh live data under API rate-limit pacing.",
         ],
     )
@@ -283,6 +283,7 @@ def build_documents(tmp: Path):
             "Forecast AQI at +1/+24/+72/+168h from dataset, CPCB-snapshot, CAMS-live or OpenAQ-live origins.",
             "Show current conditions, multi-city ranked forecasts, charts and health-group advisories.",
             "Export forecast CSV; retrain all models from scripts; run unit tests in CI.",
+            "Query lookup, Level-1 prediction and forecasts programmatically over the JSON API (/api/v1/*) with a lightweight /healthz probe.",
         ],
     )
     h(doc, "4.2 Non-functional requirements", 2)
@@ -332,15 +333,15 @@ def build_documents(tmp: Path):
             ],
             [
                 "Application",
-                "Flask app (app.py): /prediction, /forecast (+chart, multi-city, CSV export), /live (map+chart+snapshot)",
+                "Flask app (app.py): /prediction, /forecast (+chart, multi-city, CSV export), /live (map+chart+snapshot), /lookup (city+date lookup), JSON API /api/v1/* + /healthz probe; per-visitor session state for uploads",
             ],
-            ["Deployment", "Dockerfile (Gunicorn 1 worker x 8 threads), GitHub Actions unit tests"],
+            ["Deployment", "Dockerfile (Gunicorn 1 worker x 8 threads), GitHub Actions lint+tests, live Render deployment (smart-air-pollution-detection.onrender.com) via render.yaml Blueprint; Fly.io config provided"],
         ],
     )
     h(doc, "5.2 Input/output design", 2)
     p(
         doc,
-        "Inputs are validated CSV uploads (Level 1), city/horizon/mode selections (forecast), and live API responses (dashboard). Outputs are NAQI categories with advisories, blended point forecasts with intervals (+24h), ranked multi-city tables, SVG charts, and CSV downloads. All API failures degrade to explicit messages (e.g. missing OpenAQ key shows setup instructions) rather than tracebacks.",
+        "Inputs are validated CSV uploads (Level 1), city/horizon/mode selections (forecast), and live API responses (dashboard). Outputs are NAQI categories with advisories, blended point forecasts with intervals (dataset mode, all horizons), ranked multi-city tables, SVG charts, CSV downloads, and the same lookup/prediction/forecast results as JSON via /api/v1/*. All API failures degrade to explicit messages (e.g. missing OpenAQ key shows setup instructions) rather than tracebacks.",
     )
     h(doc, "5.3 Data/model flow", 2)
     p(
@@ -411,7 +412,7 @@ def build_documents(tmp: Path):
     h(doc, "6.4 Blended forecasts", 2)
     p(
         doc,
-        "Alpha tuned on the 2022-23 segment is 0.9 at every horizon but does not transfer (snapshot +24h RMSE 57.4). The equal blend alpha=0.5 is near-best on every segment/horizon and beats both components on the OpenAQ segment at +24h/+72h; worst-case analysis confirms it is optimal at +24h/+72h (see README_LEVEL39/311). /forecast therefore deploys alpha=0.5 for all modes/horizons.",
+        "Alpha tuned on the 2022-23 segment is 0.9 at every horizon but does not transfer (snapshot +24h RMSE 60.5 for the pure model in the Dec-2026 re-evaluation). The equal blend alpha=0.5 is near-best on every segment/horizon and beats both components on the newest OpenAQ segment at +24h/+72h (Dec-2026 re-evaluation: 48.9 and 63.6 vs persistence 52.4/70.6); worst-case analysis confirms it is optimal at +24h/+72h (see README_LEVEL39/311). /forecast therefore deploys alpha=0.5 for all modes/horizons.",
     )
     h(doc, "6.5 Prediction intervals", 2)
     rowsq = []
@@ -434,19 +435,19 @@ def build_documents(tmp: Path):
     h(doc, "6.6 Live dashboard and OpenAQ stations", 2)
     p(
         doc,
-        "Verified live 2026-12-10: /live showed 12 fresh Delhi stations from OpenAQ (e.g. Talkatora Garden AQI 129 Moderate; R K Puram AQI 363 Very Poor) alongside CAMS model values (labelled as model, correlation with CPCB measured AQI only ~0.25 - quantified in Level 3.5). Freshness filtering (<=24h) prevents retired stations' years-old readings appearing as live. All OpenAQ calls are paced to the free tier (60/min) with 429 retry/backoff and 30-minute caching. Station-level analysis (Level 3.19) preserves per-location series instead of city medians: for Delhi's 30 OpenAQ locations over Nov-Dec 2026 the median within-city hourly IQR is 78 AQI points - spread invisible in city-median products, shown as a station-extremes card on /live (descriptive only; 14 days cannot train station forecasters).",
+        "Verified live 2026-12-11 (production Render deployment): /healthz reports level 3.25 with all artifacts present and OpenAQ configured; /api/v1/lookup for Delhi 2026-01-01 returns AQI 428 Severe from the CPCB measured snapshot; /api/v1/forecast dataset +24h predicts 365.7 and snapshot +24h predicts 404.4 (extended model retrained 2026-12-11 on the newest OpenAQ segment). On 2026-12-10 /live showed 12 fresh Delhi stations from OpenAQ (e.g. Talkatora Garden AQI 129 Moderate; R K Puram AQI 363 Very Poor) alongside CAMS model values (labelled as model, correlation with CPCB measured AQI only ~0.25 - quantified in Level 3.5). Freshness filtering (<=24h) prevents retired stations' years-old readings appearing as live. All OpenAQ calls are paced to the free tier (60/min) with 429 retry/backoff and 30-minute caching. Station-level analysis (Level 3.19) preserves per-location series instead of city medians: for Delhi's 30 OpenAQ locations over Nov-Dec 2026 the median within-city hourly IQR is 78 AQI points - spread invisible in city-median products, shown as a station-extremes card on /live (descriptive only; 14 days cannot train station forecasters).",
     )
 
     h(doc, "7. Python environment and installation", 1)
     p(
         doc,
-        "Python 3.12. Local: py -3.12 -m venv .venv; pip install -r requirements.txt; python app.py. Docker: docker build -t smart-air-pollution:level318 . && docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level318 (Gunicorn). Training: python train.py --all (Level 1); python -m forecasting.train_forecast --horizon 24 (Level 2); forecasting/ingest_openaq.py + retrain_extended.py + blend_evaluation.py + quantile_evaluation.py (Levels 3.6-3.12). Documentation regeneration: scripts/generate_submission_docs.py (docs-only deps in scripts/requirements-docs.txt).",
+        "Python 3.12. Local: py -3.12 -m venv .venv; pip install -r requirements.txt; python app.py (set FLASK_DEBUG=1 for dev reload). Docker: docker build -t smart-air-pollution:level326 . && docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level326 (Gunicorn). Live deployment: Render free web service from render.yaml Blueprint (Docker, health check /healthz) at https://smart-air-pollution-detection.onrender.com — see DEPLOY.md. Training: python train.py --all (Level 1); python -m forecasting.train_forecast --horizon 24 (Level 2); forecasting/ingest_openaq.py + retrain_extended.py + blend_evaluation.py + quantile_evaluation.py (Levels 3.6-3.12); scripts/weekly_update.ps1 runs the full weekly refresh. Documentation regeneration: scripts/generate_submission_docs.py (docs-only deps in scripts/requirements-docs.txt).",
     )
 
     h(doc, "8. System study and testing", 1)
     p(
         doc,
-        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, and chart rendering. GitHub Actions runs lint + tests on every push (verified green through Level 3.17 at time of writing; see README_LEVEL310 for the API check). Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
+        f"The repository contains {n_tests} unit tests (python -m unittest discover -s tests -v) covering NAQI breakpoints, leakage-free feature alignment, time-split disjointness, snapshot aggregation, OpenAQ parsing/units/freshness, blend wrapper and intervals, multi-city ranking and advisories, chart rendering, the JSON API (health/cities/predict/lookup/forecast), and per-visitor session isolation. GitHub Actions runs Ruff lint + unit tests on every push (.github/workflows/tests.yml). Flask flows, Docker containers and live APIs were exercised end-to-end at each level (numbers in Section 6).",
     )
     h(doc, "8.1 Feasibility", 2)
     p(
@@ -466,8 +467,9 @@ def build_documents(tmp: Path):
         [
             "Accumulate weekly OpenAQ segments and re-validate the frozen blend/intervals prospectively each cycle (scripts/weekly_update.ps1).",
             "Station-level (not city-median) forecasting once a longer station history is accumulated.",
-            "Quantile intervals for all horizons/modes and extended-regime quantile retrains.",
-            "Level-1 classifier retrained/evaluated on 2026 measured segments.",
+            "Prediction intervals in snapshot/OpenAQ modes (today dataset-mode only, all horizons).",
+            "Deploy the evaluated Level-1 extended candidate, or retrain Level-1 on post-2019 measured data.",
+            "Shared session store (e.g. Redis) if scaling beyond the single-worker deployment.",
             "Adopt CPCB portal APIs if/when a stable public endpoint replaces the retired dataRepository (probed 404 in Dec 2026).",
         ],
     )
@@ -562,7 +564,7 @@ def build_documents(tmp: Path):
     para2 = tf.add_paragraph()
     para2.alignment = PP_ALIGN.CENTER
     run2 = para2.add_run()
-    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.19 (Updated)"
+    run2.text = "Detection · Forecasting · Live Monitoring — Levels 1 to 3.26 (Updated)"
     run2.font.size = PPt(22)
     run2.font.color.rgb = ORANGE
     tx2 = slide.shapes.add_textbox(Inches(0.8), Inches(5.4), Inches(11.7), Inches(1.2))
@@ -598,7 +600,7 @@ def build_documents(tmp: Path):
             "Level 1 Detection: NAQI categories from measured pollutants (PM2.5 excluded from features).",
             "Level 2 Forecasting: CPCB hourly AQI (2017-2023) + ERA5 weather, +1h/+24h/+72h/+168h.",
             "Level 3 Live dashboard: Open-Meteo/CAMS (labelled model) + measured CPCB snapshot + OpenAQ stations.",
-            "Levels 3.5-3.12: future holdouts, extended retrains, 50% persistence blending, calibrated intervals, Docker + CI.",
+            "Levels 3.5-3.26: future holdouts, extended retrains + weekly refresh, 50% persistence blending, calibrated intervals (all horizons), Docker + CI, city+date lookup, JSON API, per-visitor sessions, live Render deployment.",
         ],
     )
     add_slide(
@@ -658,7 +660,7 @@ def build_documents(tmp: Path):
         [
             "Current weather + CAMS PM forecast (labelled model, 7-day SVG chart), Leaflet map, all-city table.",
             "Measured CPCB snapshot: per-city NAQI from station medians (Delhi 417 Severe in Dec-2025 week).",
-            "OpenAQ v3 live stations (freshness-filtered <=24h, deduplicated): e.g. Delhi R K Puram AQI 363, Talkatora 129.",
+            "OpenAQ v3 live stations (freshness-filtered <=24h, deduplicated): hourly values swing across a city (Delhi R K Puram Very Poor vs Talkatora Moderate in the 2026-12-10 verification).",
             "Rate-limit safe: paced ~54 req/min, 429 retry/backoff, 30-min caches (free tier 60/min, 2000/hour).",
             "Station extremes card: per-station fortnight rankings — Delhi within-city hourly IQR median 78 AQI points (city medians hide this spread).",
         ],
@@ -669,6 +671,7 @@ def build_documents(tmp: Path):
             "/prediction - NAQI detection with probability + health-group advisory (asthma/heart/elderly/children).",
             "/forecast - blended forecasts (dataset/snapshot/live-CAMS/OpenAQ modes), 168h chart with forecast marker, ranked multi-city table, CSV export.",
             "/live - current conditions, CAMS 7-day chart, map, measured snapshot station table.",
+            "/lookup + JSON API (/api/v1/lookup|predict|forecast|cities, /healthz) - same flows for machines; uploads isolated per visitor via session cookies.",
         ],
         image_path=chart1,
     )
@@ -678,7 +681,7 @@ def build_documents(tmp: Path):
             "Flask app + saved sklearn pipelines; features engineered leakage-free in forecasting/.",
             f"{n_tests} unit tests (NAQI, features, blend, intervals, OpenAQ parsing) - all passing locally.",
             "GitHub Actions CI green on every level push (verified via API); Docker+Gunicorn image verified in-container.",
-            "Weekly automation script: ingest -> retrain -> blend re-evaluation -> tests -> optional push.",
+            "Public deployment on Render (smart-air-pollution-detection.onrender.com) with /healthz probe; weekly automation script: ingest -> retrain -> blend re-evaluation -> tests -> optional push.",
         ],
     )
     add_slide(
@@ -686,7 +689,7 @@ def build_documents(tmp: Path):
         [
             "Point forecasts can lose to persistence in stable extreme regimes - mitigated by blending, not eliminated.",
             "CAMS is a ~45km model (corr ~0.25 vs CPCB hourly AQI) - always labelled, never presented as measurement.",
-            "Intervals currently +24h/dataset-mode only; CPCB snapshot is one week (Dec 2025) until upstream refreshes.",
+            "Intervals are dataset-mode only (all horizons, 69-82% future-segment coverage); CPCB snapshot is one week (Dec 2025) until upstream refreshes.",
             "City-median AQI hides within-city hotspots; station-level forecasting needs accumulated station history.",
         ],
     )
@@ -694,7 +697,7 @@ def build_documents(tmp: Path):
         "Future scope",
         [
             "Weekly OpenAQ accumulation + prospective re-validation of frozen blend/intervals each cycle.",
-            "Station-level forecasts; quantile intervals for all horizons/modes; Level-1 retrain on 2026 segments.",
+            "Station-level forecasts; intervals in snapshot/OpenAQ modes; deploy the evaluated Level-1 extended candidate.",
             "Adopt CPCB portal APIs if a stable public endpoint replaces the retired dataRepository (404 probed Dec 2026).",
         ],
     )
@@ -712,7 +715,7 @@ def build_documents(tmp: Path):
             "Base paper: IJETT 59(4), May 2018 (included in BASE PAPER/).",
             "CPCB: airquality.cpcb.gov.in · Vonter/india-cpcb-aqi (ODbL) · OpenAQ v3 docs · Open-Meteo APIs.",
             "Repository: github.com/GOPAL715/Smart-Air-Pollution-Detection-using-Machine-Learning",
-            "README_LEVEL1/2/3/35/36/37/38/39/310/311/312.md document every level with verified numbers.",
+            "README_LEVEL*.md per-level reports (Levels 1-3.26) document every phase with verified numbers; live app: smart-air-pollution-detection.onrender.com.",
         ],
     )
 
