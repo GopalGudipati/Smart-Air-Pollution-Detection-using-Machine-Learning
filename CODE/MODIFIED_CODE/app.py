@@ -17,6 +17,8 @@ What was fixed vs. the original TK123941 code:
   and GET /api/v1/forecast; module-level FORECAST_MODE_NOTES/FORECAST_HORIZONS.
 - Level 3.25: upload/train state is per-visitor (server-side, cookie-token keyed)
   instead of one global STATE shared by everybody; session pipeline wins on /prediction.
+- Level 3.29: snapshot-mode forecasts gain 80% prediction intervals (extended quantiles,
+  all horizons) with an explicit coverage caveat; live/OpenAQ origins remain interval-free.
 """
 import json
 import os
@@ -53,7 +55,7 @@ webapp.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax"
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.25"
+LEVEL_VERSION = "3.29"
 
 
 def _load_cached_model(path):
@@ -397,11 +399,16 @@ def _run_forecast(city, mode, horizon, group="general"):
     last = usable.iloc[[-1]]
     predicted = float(np.clip(np.asarray(pipeline.predict(last[FORECAST_FEATURES]), dtype=float).ravel()[0], 0, None))
     category = category_for_aqi(predicted)
-    # Level 3.12: 80% prediction interval for +24h dataset mode from raw CatBoost
-    # quantiles widened to include the blended point (endpoint-blending quantiles
-    # with persistence destroys coverage: 0.51 vs raw 0.76-0.80 -- see README_LEVEL312).
+    # Level 3.12: 80% prediction interval from raw CatBoost quantiles widened to
+    # include the blended point (endpoint-blending quantiles with persistence
+    # destroys coverage: 0.51 vs raw 0.76-0.80 -- see README_LEVEL312).
+    # Level 3.29: also shown for snapshot origins (preferred measured mode) using
+    # the extended quantiles, with an explicit caveat in the note: quoted coverage
+    # comes from dataset-origin future segments; snapshot-origin coverage has not
+    # been prospectively validated (extended snapshot-week coverage is in-sample).
+    # Live (CAMS) and OpenAQ origins remain interval-free.
     interval, interval_note = None, None
-    if mode == "dataset" and horizon in (1, 24, 72, 168):
+    if mode in ("dataset", "snapshot") and horizon in FORECAST_HORIZONS:
         try:
             from forecasting.blend import blend_interval
             q_models = {}
@@ -433,6 +440,12 @@ def _run_forecast(city, mode, horizon, group="general"):
                         else:
                             interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
                                              f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
+                if mode == "snapshot":
+                    base_note = interval_note or "Extended quantiles widened to include the blended point."
+                    interval_note = (f"Snapshot origin: {base_note} "
+                                     f"Coverage reference is from dataset-origin future segments; snapshot-origin "
+                                     f"coverage is not prospectively validated (extended-quantile snapshot-week "
+                                     f"coverage is in-sample).")
         except Exception:
             interval, interval_note = None, None
     return {
@@ -740,7 +753,8 @@ def api_forecast():
       group   general | asthma | heart | elderly | children (advisory personalisation)
     400 = invalid city/horizon/mode/group (all problems listed); 503/502/404 mirror
     _run_forecast's ForecastUnavailable (model missing / origin data failed / no history).
-    The 80% prediction interval is present in dataset mode only (all horizons).
+    The 80% prediction interval is present in dataset and snapshot modes (all horizons;
+    the snapshot note carries the coverage caveat of Level 3.29).
     The CSV export remains an HTML-form-only feature of /forecast.
     """
     from forecasting.cities import FORECAST_CITIES
