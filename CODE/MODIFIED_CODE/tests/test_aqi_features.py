@@ -19,6 +19,7 @@ from forecasting.station_ingest import (
     archive_previous_station_file,
     load_station_history,
 )
+from ml_pipeline import add_features
 
 
 class TestNAQI(unittest.TestCase):
@@ -64,6 +65,16 @@ class TestFeatures(unittest.TestCase):
         self.assertTrue((test["Timestamp"] >= cutoff).all())
         self.assertGreater(len(train), 0)
         self.assertGreater(len(test), 0)
+
+    def test_iso_dates_parsed_strictly_not_swapped(self):
+        # Level 3.36 regression: pandas 3 dayfirst=True inference swaps ISO month/day
+        # for dd<=12 and NaTs dd>12 (216/360 synthetic rows lost in the E2E test).
+        # ISO8601-first parsing must keep every ISO date exact; DD/MM/YYYY still dayfirst.
+        df = pd.DataFrame({"Date": ["2024-01-13", "2024-01-31", "2024-12-04", "13/01/2024"]})
+        out = add_features(df)
+        self.assertEqual(int(out["Date"].isna().sum()), 0)
+        self.assertEqual([(int(d.month), int(d.day)) for d in out["Date"]],
+                         [(1, 13), (1, 31), (12, 4), (1, 13)])
 
 
 class TestSnapshotHourly(unittest.TestCase):

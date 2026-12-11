@@ -38,7 +38,15 @@ TARGET = "AQI_Category"
 def add_features(df):
     """Parse dates, coerce numeric columns, derive calendar features."""
     out = df.copy()
-    out["Date"] = pd.to_datetime(out["Date"], errors="coerce", dayfirst=True)
+    # Parse ISO dates strictly first (Level 3.36): pandas 3's dayfirst=True inference
+    # swaps month/day for dd<=12 and coerces dd>12 ISO dates to NaT (silently dropping
+    # ~60% of rows downstream); pandas 2 parsed ISO leniently, which is how the shipped
+    # preprocessed_v2.csv was made. Non-ISO (e.g. DD/MM/YYYY) dates keep dayfirst parsing.
+    parsed = pd.to_datetime(out["Date"], errors="coerce", format="ISO8601")
+    needs_fallback = parsed.isna() & out["Date"].notna()
+    if needs_fallback.any():
+        parsed.loc[needs_fallback] = pd.to_datetime(out["Date"][needs_fallback], errors="coerce", dayfirst=True)
+    out["Date"] = parsed
     for col in POLLUTANTS:
         if col in out.columns:
             out[col] = pd.to_numeric(out[col], errors="coerce")
