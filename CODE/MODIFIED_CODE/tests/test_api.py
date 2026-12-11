@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.66")
+            self.assertEqual(body["level"], "3.67")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -522,6 +522,18 @@ class TestRouteSweep(unittest.TestCase):
         css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn("img.leaflet-marker-icon.leaflet-interactive", css)
         self.assertIn(".map-cluster", css)
+
+    def test_theme_toggle_swaps_map_basemap(self):
+        # Level 3.67: clicking the dark-mode toggle swaps the Esri tile layer
+        # live (no reload); reduced-motion kills transitions/animations too.
+        live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
+        self.assertIn("themeToggle", live)
+        self.assertIn("tileUrlForTheme", live)
+        self.assertIn("removeLayer", live)
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("prefers-reduced-motion: reduce", css)
+        self.assertIn("transition: none !important", css)
+        self.assertIn("animation: none !important", css)
 
     def test_no_legacy_static_assets(self):
         # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)

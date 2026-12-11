@@ -162,11 +162,24 @@
     const map = L.map('map').setView([21.5, 80.5], 5);
     /* Level 3.59: Esri Canvas basemaps (no key; OSM tiles 403-blocked us and
        CARTO free tiles now demand an API key). Note Esri URL order is {z}/{y}/{x}.
-       Dark basemap follows the UI theme (data-theme set by base.html head script). */
-    const darkTiles = document.documentElement.dataset.theme === 'dark';
-    const esriBase = darkTiles ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base';
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + esriBase + '/MapServer/tile/{z}/{y}/{x}',
-      { attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors', maxZoom: 18 }).addTo(map);
+       Dark basemap follows the UI theme (data-theme set by base.html head script).
+       Level 3.67: swapping the layer on toggle keeps the map themed live. */
+    const TILE_OPTS = { attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors', maxZoom: 18 };
+    function tileUrlForTheme() {
+      const esriBase = document.documentElement.dataset.theme === 'dark' ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base';
+      return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + esriBase + '/MapServer/tile/{z}/{y}/{x}';
+    }
+    let tiles = L.tileLayer(tileUrlForTheme(), TILE_OPTS).addTo(map);
+    const themeBtn = document.getElementById('themeToggle');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        const next = tileUrlForTheme();
+        if (tiles._url !== next) {
+          map.removeLayer(tiles);
+          tiles = L.tileLayer(next, TILE_OPTS).addTo(map);
+        }
+      });
+    }
     /* Level 3.61: cluster dense pins (overlapping 45px hit boxes at India zoom
        were the last Lighthouse target-size failure); plain markers if the
        plugin CDN fails. Cluster badges are 44px theme-accented divIcons. */
