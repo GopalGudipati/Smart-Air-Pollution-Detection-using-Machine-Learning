@@ -3,10 +3,13 @@
 Runs in the light CI job too: the Level-1 pipeline is stubbed, so no CatBoost/pyarrow
 unpickling happens here -- CI only needs flask added (see .github/workflows/tests.yml).
 """
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pandas as pd
 
 import app as app_module
 
@@ -34,7 +37,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.23")
+            self.assertEqual(body["level"], "3.24")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -114,6 +117,72 @@ class TestLookupApi(unittest.TestCase):
         body = resp.get_json()
         self.assertEqual(body["pollutants"][0]["pollutant"], "PM2.5")
         self.assertEqual(body["pollutants"][0]["value"], 260.0)
+
+
+def _fake_forecast_result(**overrides):
+    stamps = pd.date_range("2023-12-30", periods=200, freq="h")
+    city_rows = pd.DataFrame({"Timestamp": stamps, "AQI": [150.0] * 200})
+    last = pd.DataFrame({"Timestamp": [stamps[-1]],
+                         "target_timestamp": [stamps[-1] + pd.Timedelta(hours=24)],
+                         "AQI_current": [150.0]})
+    result = {"city": "Delhi", "mode": "dataset", "horizon": 24, "group": "general",
+              "pipeline": None, "city_rows": city_rows, "last": last, "predicted": 321.54,
+              "category": "Very Poor", "interval": (280.0, 360.0), "interval_note": "fake note",
+              "blend_note": "fake blend", "advisory": "fake advisory"}
+    result.update(overrides)
+    return result
+
+
+class TestForecastApi(unittest.TestCase):
+    """Level 3.24: GET /api/v1/forecast + the shared _run_forecast helper (mocked computation)."""
+
+    def test_validation_lists_all_problems(self):
+        resp = CLIENT.get("/api/v1/forecast?city=Atlantis&horizon=7&mode=magic&group=aliens")
+        self.assertEqual(resp.status_code, 400)
+        invalid = resp.get_json()["invalid"]
+        self.assertEqual(set(invalid), {"city", "horizon", "mode", "group"})
+
+        resp = CLIENT.get("/api/v1/forecast?horizon=soon")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("horizon", resp.get_json()["invalid"])
+
+    def test_forecast_success_mocked(self):
+        with mock.patch.object(app_module, "_run_forecast", return_value=_fake_forecast_result()):
+            resp = CLIENT.get("/api/v1/forecast?city=Delhi&horizon=24&mode=dataset&group=asthma")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertEqual(body["predicted_aqi"], 321.5)
+        self.assertEqual(body["predicted_category"], "Very Poor")
+        self.assertEqual(body["current_aqi"], 150.0)
+        self.assertEqual(body["blend"]["alpha"], 0.5)
+        self.assertEqual(body["interval"], {"low": 280.0, "high": 360.0, "note": "fake note"})
+        self.assertEqual(body["group"], "asthma")
+
+    def test_forecast_unavailable_maps_status(self):
+        exc = app_module.ForecastUnavailable("Forecast model not found.", status=503)
+        with mock.patch.object(app_module, "_run_forecast", side_effect=exc):
+            resp = CLIENT.get("/api/v1/forecast?city=Delhi&horizon=24&mode=dataset")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(resp.get_json()["error"], "Forecast model not found.")
+
+    def test_run_forecast_missing_model_raises_503(self):
+        # Direct helper test: with no model files on disk it must fail before any data load.
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(app_module, "FORECAST_MODEL_DIR", Path(tmp)):
+                with self.assertRaises(app_module.ForecastUnavailable) as ctx:
+                    app_module._run_forecast("Delhi", "dataset", 24)
+        self.assertEqual(ctx.exception.status, 503)
+        self.assertIn("train_forecast", str(ctx.exception))
+
+    def test_html_forecast_page_still_renders(self):
+        # Regression guard for the extraction: the HTML view consumes the helper result
+        # (mode=openag skips the multi-city table, which needs real per-city frames).
+        fake = _fake_forecast_result(mode="openaq")
+        with mock.patch.object(app_module, "_run_forecast", return_value=fake):
+            resp = CLIENT.post("/forecast", data={"city": "Delhi", "mode": "openaq",
+                                                   "horizon": "24", "group": "general"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"321.5", resp.data)
 
 
 if __name__ == "__main__":

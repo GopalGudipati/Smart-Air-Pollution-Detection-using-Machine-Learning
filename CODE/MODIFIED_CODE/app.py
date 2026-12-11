@@ -13,6 +13,8 @@ What was fixed vs. the original TK123941 code:
 - Duplicate NO2 form field in prediction.html removed; city selected by name.
 - Level 3.23: JSON API (/healthz, /api/v1/lookup, /api/v1/predict, /api/v1/cities),
   security headers, cached Level-1 pipeline loading, secure-by-default debug flag.
+- Level 3.24: forecast computation extracted to _run_forecast() shared by /forecast
+  and GET /api/v1/forecast; module-level FORECAST_MODE_NOTES/FORECAST_HORIZONS.
 """
 import json
 import os
@@ -40,7 +42,7 @@ _FORECAST_CACHE = {}
 webapp = Flask(__name__)
 STATE = {}  # uploaded dataframe + splits for this session (set by /load, /preprocess)
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.23"
+LEVEL_VERSION = "3.24"
 
 
 def _load_cached_model(path):
@@ -260,48 +262,35 @@ def prediction():
                            advisory=HEALTH_ADVISORY[category])
 
 
-@webapp.route("/forecast", methods=["GET", "POST"])
-def forecast():
-    """Level-2/3.5: hourly AQI forecast. `mode` selects the forecast origin:
+FORECAST_HORIZONS = (1, 24, 72, 168)
 
-    dataset  last hour of the CPCB 2017-2023 training set (measured + ERA5).
-    snapshot last hour of the CPCB measured snapshot week (2026-01-01 IST,
-             city-median AQI from station readings + ERA5 weather).
-    live     EXPERIMENTAL: current hour, features from CAMS-model AQI
-             (last 14 days) + live weather history. CAMS-vs-CPCB validation
-             over the snapshot week gave correlation ~0.25 / RMSE ~110 AQI,
-             so live mode is an indicative demo -- snapshot is preferred.
-    The origin/target times and mode note are shown on the page.
+FORECAST_MODE_NOTES = {
+    "dataset": "Origin: last hour of the CPCB 2017-2023 training dataset (measured AQI + ERA5 weather).",
+    "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather), forecast with the Level-3.7 extended model (retrained incl. that week; see README_LEVEL36/37 for the future-holdout evaluation of the shipped model). Freshest measured origin available without an API key.",
+    "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
+    "openaq": "Measured ground stations via OpenAQ v3 (requires OPENAQ_API_KEY): last 14 days of hourly measurements near the city aggregated to city-hour median AQI + live weather history. Origin is the latest OpenAQ hour.",
+}
+
+
+class ForecastUnavailable(Exception):
+    """_run_forecast could not produce a forecast; str() is user-facing, .status the API HTTP code."""
+
+    def __init__(self, message, status=502):
+        super().__init__(message)
+        self.status = status
+
+
+def _run_forecast(city, mode, horizon, group="general"):
+    """Level 3.24: shared forecast computation behind /forecast (HTML) and GET /api/v1/forecast.
+
+    Assumes city/horizon/mode already validated by the caller. Raises ForecastUnavailable
+    (503 model missing, 502 origin data build failed, 404 no usable history) with the same
+    user-facing messages as the old inline view branches. Returns core results; page-only
+    extras (chart, multi-city table, CSV export) stay in the HTML view.
     """
-    from forecasting.cities import FORECAST_CITIES
-    from forecasting.features import FEATURES, add_forecast_features, category_for_aqi
+    from forecasting.features import FEATURES as FORECAST_FEATURES
+    from forecasting.features import add_forecast_features, category_for_aqi
 
-    MODE_NOTES = {
-        "dataset": "Origin: last hour of the CPCB 2017-2023 training dataset (measured AQI + ERA5 weather).",
-        "snapshot": "Origin: last hour of the CPCB measured snapshot week (2026-01-01 IST; city-median AQI from station readings + ERA5 weather), forecast with the Level-3.7 extended model (retrained incl. that week; see README_LEVEL36/37 for the future-holdout evaluation of the shipped model). Freshest measured origin available without an API key.",
-        "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
-        "openaq": "Measured ground stations via OpenAQ v3 (requires OPENAQ_API_KEY): last 14 days of hourly measurements near the city aggregated to city-hour median AQI + live weather history. Origin is the latest OpenAQ hour.",
-    }
-
-    if request.method != "POST":
-        return render_template("forecast.html", cities=FORECAST_CITIES,
-                               selected_city="Delhi", horizon=24, selected_mode="dataset",
-                               selected_group="general", mode_note=MODE_NOTES["dataset"])
-    city = request.form.get("city", "Delhi")
-    mode = request.form.get("mode", "dataset")
-    if mode not in MODE_NOTES:
-        mode = "dataset"
-    group = request.form.get("group", "general")
-    if group not in SENSITIVE_GROUPS:
-        group = "general"
-    try:
-        horizon = int(request.form.get("horizon", 24))
-    except ValueError:
-        horizon = 24
-    if horizon not in (1, 24, 72, 168) or city not in FORECAST_CITIES:
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
-                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
-                               msg="Please choose a listed city and horizon.")
     model_path = FORECAST_MODEL_DIR / f"forecast_model_h{horizon}.joblib"
     if mode == "snapshot":
         # Deployment model for the snapshot origin: retrained on extended measured
@@ -310,9 +299,8 @@ def forecast():
         if extended_path.exists():
             model_path = extended_path
     if not model_path.exists():
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
-                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
-                               msg="Forecast model not found. Run: python -m forecasting.train_forecast")
+        raise ForecastUnavailable(
+            "Forecast model not found. Run: python -m forecasting.train_forecast", status=503)
     if model_path not in _FORECAST_CACHE:
         _load_cached_model(model_path)
     pipeline = _FORECAST_CACHE[model_path]
@@ -355,17 +343,15 @@ def forecast():
                 _FORECAST_CACHE["hourly"] = pd.read_csv(HOURLY_DATA, parse_dates=["Timestamp"], dtype=_hourly_dtypes)
             city_rows = _FORECAST_CACHE["hourly"][_FORECAST_CACHE["hourly"]["City"] == city]
     except Exception as exc:
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
-                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
-                               msg=f"{mode} data could not be built ({exc}). Try snapshot mode.")
+        raise ForecastUnavailable(
+            f"{mode} data could not be built ({exc}). Try snapshot mode.", status=502) from exc
     featured = add_forecast_features(city_rows, horizon=horizon)
     usable = featured[featured["AQI_current"].notna()]
     if usable.empty:
-        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
-                               horizon=horizon, selected_mode=mode, mode_note=MODE_NOTES[mode],
-                               msg=f"No usable AQI history found for {city} in {mode} mode.")
+        raise ForecastUnavailable(
+            f"No usable AQI history found for {city} in {mode} mode.", status=404)
     last = usable.iloc[[-1]]
-    predicted = float(np.clip(np.asarray(pipeline.predict(last[FEATURES]), dtype=float).ravel()[0], 0, None))
+    predicted = float(np.clip(np.asarray(pipeline.predict(last[FORECAST_FEATURES]), dtype=float).ravel()[0], 0, None))
     category = category_for_aqi(predicted)
     # Level 3.12: 80% prediction interval for +24h dataset mode from raw CatBoost
     # quantiles widened to include the blended point (endpoint-blending quantiles
@@ -384,7 +370,7 @@ def forecast():
                 if qpath.exists():
                     if qpath not in _FORECAST_CACHE:
                         _load_cached_model(qpath)
-                    q_models[qname] = float(np.asarray(_FORECAST_CACHE[qpath].predict(last[FEATURES]), dtype=float).ravel()[0])
+                    q_models[qname] = float(np.asarray(_FORECAST_CACHE[qpath].predict(last[FORECAST_FEATURES]), dtype=float).ravel()[0])
             if len(q_models) == 2:
                 lo, hi = blend_interval(float(last["AQI_current"].iloc[0]), q_models["q10"], q_models["q90"],
                                         alpha=1.0, point=predicted)
@@ -405,6 +391,64 @@ def forecast():
                                              f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
         except Exception:
             interval, interval_note = None, None
+    return {
+        "city": city, "mode": mode, "horizon": horizon, "group": group,
+        "pipeline": pipeline, "city_rows": city_rows, "last": last,
+        "predicted": predicted, "category": category,
+        "interval": interval, "interval_note": interval_note,
+        "blend_note": blend_note, "advisory": advisory_for(category, group),
+    }
+
+
+@webapp.route("/forecast", methods=["GET", "POST"])
+def forecast():
+    """Level-2/3.5: hourly AQI forecast. `mode` selects the forecast origin:
+
+    dataset  last hour of the CPCB 2017-2023 training set (measured + ERA5).
+    snapshot last hour of the CPCB measured snapshot week (2026-01-01 IST,
+             city-median AQI from station readings + ERA5 weather).
+    live     EXPERIMENTAL: current hour, features from CAMS-model AQI
+             (last 14 days) + live weather history. CAMS-vs-CPCB validation
+             over the snapshot week gave correlation ~0.25 / RMSE ~110 AQI,
+             so live mode is an indicative demo -- snapshot is preferred.
+    The origin/target times and mode note are shown on the page.
+    Computation lives in _run_forecast() (shared with GET /api/v1/forecast, Level 3.24).
+    """
+    from forecasting.cities import FORECAST_CITIES
+
+    if request.method != "POST":
+        return render_template("forecast.html", cities=FORECAST_CITIES,
+                               selected_city="Delhi", horizon=24, selected_mode="dataset",
+                               selected_group="general", mode_note=FORECAST_MODE_NOTES["dataset"])
+    city = request.form.get("city", "Delhi")
+    mode = request.form.get("mode", "dataset")
+    if mode not in FORECAST_MODE_NOTES:
+        mode = "dataset"
+    group = request.form.get("group", "general")
+    if group not in SENSITIVE_GROUPS:
+        group = "general"
+    try:
+        horizon = int(request.form.get("horizon", 24))
+    except ValueError:
+        horizon = 24
+    if horizon not in FORECAST_HORIZONS or city not in FORECAST_CITIES:
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode],
+                               msg="Please choose a listed city and horizon.")
+    try:
+        result = _run_forecast(city, mode, horizon, group)
+    except ForecastUnavailable as exc:
+        return render_template("forecast.html", cities=FORECAST_CITIES, selected_city=city,
+                               horizon=horizon, selected_mode=mode,
+                               mode_note=FORECAST_MODE_NOTES[mode], msg=str(exc))
+    city_rows = result["city_rows"]
+    last = result["last"]
+    predicted = result["predicted"]
+    category = result["category"]
+    interval = result["interval"]
+    interval_note = result["interval_note"]
+    pipeline = result["pipeline"]
+    blend_note = result["blend_note"]
     if request.form.get("export") == "1":
         import csv as _csv
         import io as _io
@@ -453,7 +497,7 @@ def forecast():
             cities_table = None
     return render_template(
         "forecast.html", cities=FORECAST_CITIES, selected_city=city, horizon=horizon,
-        selected_mode=mode, mode_note=MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
+        selected_mode=mode, mode_note=FORECAST_MODE_NOTES[mode], blend_note=blend_note, chart_svg=chart_svg,
         interval=interval, interval_note=interval_note,
         cities_table=cities_table, selected_group=group,
         origin_time=str(last["Timestamp"].iloc[0]), target_time=str(last["target_timestamp"].iloc[0]),
@@ -639,6 +683,61 @@ def api_predict():
             body["naqi"] = {"aqi": aqi_value, "category": naqi_category,
                             "dominant_pollutant": dominant}
     return jsonify(body)
+
+
+@webapp.route("/api/v1/forecast")
+def api_forecast():
+    """Level 3.24: JSON twin of /forecast (same _run_forecast computation).
+
+    GET /api/v1/forecast?city=Delhi&horizon=24&mode=dataset&group=general
+      city    one of GET /api/v1/cities (default Delhi)
+      horizon 1 | 24 | 72 | 168 hours (default 24)
+      mode    dataset (default) | snapshot | live | openaq -- see mode_note in the response
+      group   general | asthma | heart | elderly | children (advisory personalisation)
+    400 = invalid city/horizon/mode/group (all problems listed); 503/502/404 mirror
+    _run_forecast's ForecastUnavailable (model missing / origin data failed / no history).
+    The 80% prediction interval is present in dataset mode only (all horizons).
+    The CSV export remains an HTML-form-only feature of /forecast.
+    """
+    from forecasting.cities import FORECAST_CITIES
+
+    city = request.args.get("city", "Delhi")
+    mode = request.args.get("mode", "dataset")
+    group = request.args.get("group", "general")
+    try:
+        horizon = int(request.args.get("horizon", 24))
+    except ValueError:
+        horizon = None
+    invalid = {}
+    if city not in FORECAST_CITIES:
+        invalid["city"] = f"choose one of {FORECAST_CITIES}"
+    if horizon not in FORECAST_HORIZONS:
+        invalid["horizon"] = "choose one of 1, 24, 72, 168"
+    if mode not in FORECAST_MODE_NOTES:
+        invalid["mode"] = f"choose one of {sorted(FORECAST_MODE_NOTES)}"
+    if group not in SENSITIVE_GROUPS:
+        invalid["group"] = f"choose one of {SENSITIVE_GROUPS}"
+    if invalid:
+        return jsonify({"error": "Invalid forecast parameter(s).", "invalid": invalid}), 400
+    try:
+        result = _run_forecast(city, mode, horizon, group)
+    except ForecastUnavailable as exc:
+        return jsonify({"error": str(exc)}), exc.status
+    last = result["last"]
+    interval = result["interval"]
+    return jsonify({
+        "city": city, "mode": mode, "horizon_hours": horizon, "group": group,
+        "origin_time": str(last["Timestamp"].iloc[0]),
+        "target_time": str(last["target_timestamp"].iloc[0]),
+        "current_aqi": float(last["AQI_current"].iloc[0]),
+        "predicted_aqi": round(result["predicted"], 1),
+        "predicted_category": result["category"],
+        "advisory": result["advisory"],
+        "blend": {"alpha": 0.5, "note": result["blend_note"]},
+        "interval": {"low": interval[0], "high": interval[1], "note": result["interval_note"]}
+        if interval else None,
+        "mode_note": FORECAST_MODE_NOTES[mode],
+    })
 
 
 if __name__ == "__main__":
