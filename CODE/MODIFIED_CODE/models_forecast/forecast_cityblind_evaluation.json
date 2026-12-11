@@ -1,0 +1,42 @@
+{
+  "by_horizon": {
+    "1": {
+      "shipped_rmse": 17.164901823232157,
+      "shipped_r2": 0.961659718508654,
+      "city_blind_rmse": 17.106418781438585,
+      "city_blind_r2": 0.9619205340355033,
+      "rmse_ratio_blind_over_shipped": 0.9965928705916385,
+      "test_rows": 121241
+    },
+    "24": {
+      "shipped_rmse": 38.333157291926014,
+      "shipped_r2": 0.8088799789255305,
+      "city_blind_rmse": 38.88606456164534,
+      "city_blind_r2": 0.803326888783925,
+      "rmse_ratio_blind_over_shipped": 1.0144237341450553,
+      "test_rows": 121014
+    },
+    "72": {
+      "shipped_rmse": 46.16527802117506,
+      "shipped_r2": 0.723118605267092,
+      "city_blind_rmse": 47.44669530334331,
+      "city_blind_r2": 0.7075343935233898,
+      "rmse_ratio_blind_over_shipped": 1.0277571659284819,
+      "test_rows": 120544
+    },
+    "168": {
+      "shipped_rmse": 50.07674801729624,
+      "shipped_r2": 0.6751901867595634,
+      "city_blind_rmse": 51.970661896627924,
+      "city_blind_r2": 0.6501568282701851,
+      "rmse_ratio_blind_over_shipped": 1.0378202250409219,
+      "test_rows": 119584
+    }
+  },
+  "gate": {
+    "h24_ratio_le_1.03": true,
+    "all_horizon_ratio_le_1.05": true
+  },
+  "verdict": "proceed_to_all_cities_expansion",
+  "note": "City-blind = forecasting.features.NUMERIC_FEATURES only (no City one-hot), same CatBoost regressor/horizons/time split as shipped. Gate fixed before running."
+}
