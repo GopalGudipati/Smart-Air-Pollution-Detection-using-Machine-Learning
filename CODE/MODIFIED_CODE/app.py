@@ -33,6 +33,8 @@ What was fixed vs. the original TK123941 code:
 - Level 3.50: pooled city-blind forecasters trained on 130 deep-history cities
   (dataset mode via per-city tails; snapshot mode for all 283 snapshot cities via
   snapshot-met weather); forecast city validation is now mode-aware.
+- Level 3.52: pooled base quantiles trained + honest coverage measured; interval
+  notes quote pooled holdout coverage instead of city-aware-era references.
 """
 import json
 import os
@@ -77,7 +79,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.50"
+LEVEL_VERSION = "3.52"
 
 
 def _load_cached_model(path):
@@ -497,32 +499,47 @@ def _run_forecast(city, mode, horizon, group="general"):
                 lo, hi = blend_interval(float(last["AQI_current"].iloc[0]), q_models["q10"], q_models["q90"],
                                         alpha=1.0, point=predicted)
                 interval = (round(lo, 1), round(hi, 1))
-                qeval_path = FORECAST_MODEL_DIR / ("quantile_evaluation.json" if horizon == 24
-                                                   else f"quantile_evaluation_h{horizon}.json")
-                if qeval_path.exists():
-                    coverages = [s["raw_quantile_interval"]["coverage"]
-                                 for s in json.loads(qeval_path.read_text()).get("segments", {}).values()
-                                 if isinstance(s, dict) and "raw_quantile_interval" in s]
-                    if coverages:
-                        if used_extended_quantiles:
-                            interval_note = (f"Extended quantiles (trained incl. recent segments), widened to include the blended point; "
-                                             f"shipped-regime quantiles measured {min(coverages):.0%}-{max(coverages):.0%} coverage on future segments "
-                                             f"(README_LEVEL317).")
-                        else:
-                            interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
-                                             f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
+                # Level 3.52: prefer pooled-quantile coverage evidence (honest base-quantile
+                # holdouts from quantile_pooled_evaluation.json) over the city-aware-era
+                # quantile_evaluation.json ranges.
+                pooled_entry = None
+                pooled_path = FORECAST_MODEL_DIR / "quantile_pooled_evaluation.json"
+                if pooled_path.exists():
+                    try:
+                        pooled_entry = json.loads(pooled_path.read_text()).get("by_horizon", {}).get(str(horizon))
+                    except Exception:
+                        pooled_entry = None
+                if pooled_entry:
+                    base_cov = pooled_entry["time_split_pooled_base"]["coverage"]
+                    snap_cov = pooled_entry["snapshot_week_base"]["coverage"]
+                    interval_note = (f"Pooled quantiles widened to include the blended point; pooled base "
+                                     f"quantiles measured {base_cov:.0%} coverage on the pooled time-split holdout "
+                                     f"(snapshot-week prospective coverage {snap_cov:.0%}; README_LEVEL352).")
+                else:
+                    qeval_path = FORECAST_MODEL_DIR / ("quantile_evaluation.json" if horizon == 24
+                                                       else f"quantile_evaluation_h{horizon}.json")
+                    if qeval_path.exists():
+                        coverages = [s["raw_quantile_interval"]["coverage"]
+                                     for s in json.loads(qeval_path.read_text()).get("segments", {}).values()
+                                     if isinstance(s, dict) and "raw_quantile_interval" in s]
+                        if coverages:
+                            if used_extended_quantiles:
+                                interval_note = (f"Extended quantiles (trained incl. recent segments), widened to include the blended point; "
+                                                 f"shipped-regime quantiles measured {min(coverages):.0%}-{max(coverages):.0%} coverage on future segments "
+                                                 f"(README_LEVEL317).")
+                            else:
+                                interval_note = (f"Raw CatBoost quantiles widened to include the blended point; "
+                                                 f"measured coverage {min(coverages):.0%}-{max(coverages):.0%} across evaluated segments.")
                 if mode == "snapshot":
                     base_note = interval_note or "Extended quantiles widened to include the blended point."
                     interval_note = (f"Snapshot origin: {base_note} "
-                                     f"Coverage reference is from dataset-origin future segments; snapshot-origin "
-                                     f"coverage is not prospectively validated (extended-quantile snapshot-week "
-                                     f"coverage is in-sample).")
+                                     f"Extended quantiles served here are in-sample on the snapshot week and "
+                                     f"their coverage there is not prospectively validated.")
                 elif mode == "openaq":
                     base_note = interval_note or "Extended quantiles widened to include the blended point."
                     interval_note = (f"OpenAQ origin: {base_note} "
-                                     f"Coverage reference is from dataset-origin future segments; OpenAQ-origin "
-                                     f"coverage is not prospectively validated (extended quantiles were trained "
-                                     f"incl. OpenAQ segments, so segment coverage is in-sample).")
+                                     f"OpenAQ-origin coverage is not prospectively validated (extended quantiles "
+                                     f"were trained incl. OpenAQ segments, so segment coverage is in-sample).")
         except Exception:
             interval, interval_note = None, None
     return {

@@ -41,7 +41,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.50")
+            self.assertEqual(body["level"], "3.52")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 

@@ -1,0 +1,97 @@
+{
+  "by_horizon": {
+    "1": {
+      "cutoff": "2022-08-07 18:24:00",
+      "time_split_pooled_base": {
+        "coverage": 0.8046988209067747,
+        "mean_width": 43.82963772096949,
+        "n": 1447129
+      },
+      "time_split_core10_base": {
+        "coverage": 0.80879405481644,
+        "mean_width": 31.513469728811973,
+        "n": 121241
+      },
+      "snapshot_week_base": {
+        "coverage": 0.7803571428571429,
+        "mean_width": 40.65938585017097,
+        "n": 1680
+      },
+      "snapshot_week_extended_insample": {
+        "coverage": 0.7833333333333333,
+        "mean_width": 40.37729189203625,
+        "n": 1680
+      }
+    },
+    "24": {
+      "cutoff": "2022-08-07 18:24:00",
+      "time_split_pooled_base": {
+        "coverage": 0.795369537722193,
+        "mean_width": 97.46426158265302,
+        "n": 1444521
+      },
+      "time_split_core10_base": {
+        "coverage": 0.807303287222966,
+        "mean_width": 79.81363972606057,
+        "n": 121014
+      },
+      "snapshot_week_base": {
+        "coverage": 0.8055172413793104,
+        "mean_width": 106.5612922577926,
+        "n": 1450
+      },
+      "snapshot_week_extended_insample": {
+        "coverage": 0.8096551724137931,
+        "mean_width": 100.71463133868531,
+        "n": 1450
+      }
+    },
+    "72": {
+      "cutoff": "2022-08-07 18:24:00",
+      "time_split_pooled_base": {
+        "coverage": 0.7891989355271295,
+        "mean_width": 117.32652840432665,
+        "n": 1439210
+      },
+      "time_split_core10_base": {
+        "coverage": 0.7975428059463764,
+        "mean_width": 100.18679048757464,
+        "n": 120544
+      },
+      "snapshot_week_base": {
+        "coverage": 0.8422680412371134,
+        "mean_width": 147.80824089648476,
+        "n": 970
+      },
+      "snapshot_week_extended_insample": {
+        "coverage": 0.8391752577319588,
+        "mean_width": 135.4447578767736,
+        "n": 970
+      }
+    },
+    "168": {
+      "cutoff": "2022-08-07 18:24:00",
+      "time_split_pooled_base": {
+        "coverage": 0.7803289178447487,
+        "mean_width": 125.79140159656494,
+        "n": 1428381
+      },
+      "time_split_core10_base": {
+        "coverage": 0.7807817099277495,
+        "mean_width": 108.06689733083566,
+        "n": 119584
+      },
+      "snapshot_week_base": {
+        "coverage": 0.9,
+        "mean_width": 248.84086616394347,
+        "n": 10
+      },
+      "snapshot_week_extended_insample": {
+        "coverage": 0.9,
+        "mean_width": 235.8000717570836,
+        "n": 10
+      }
+    }
+  },
+  "note": "Base quantiles trained only on the pooled time-split train part: time-split and snapshot-week coverages are honest holdouts for them. Extended-quantile snapshot-week coverage is in-sample (ext training includes the snapshot week) and is reported only as a fit diagnostic, mirroring quantile_evaluation.json."
+}
