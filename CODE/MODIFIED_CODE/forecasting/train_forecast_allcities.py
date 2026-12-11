@@ -23,7 +23,7 @@ ext grid plus per-horizon feature builds exhaust host memory if accumulated acro
 horizons in one process (observed silent OOM death at +72h, Level 3.50). Completed
 horizons are checkpointed into the result JSON after each one and skipped on re-run.
 
-    python -m forecasting.train_forecast_allcities [--skip-ext-quantiles] [--force]
+    python -m forecasting.train_forecast_allcities [--skip-ext-quantiles] [--force] [--deploy]
     python -m forecasting.train_forecast_allcities --horizon 24   (single-horizon child)
 """
 import argparse
@@ -36,7 +36,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from catboost import CatBoostRegressor
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_squared_error, r2_score
@@ -70,11 +69,43 @@ HORIZONS = (1, 24, 72, 168)
 
 def build_pooled_pipeline(loss_function="RMSE"):
     """Mirror train_forecast's CatBoost (500 iters, depth 8, lr 0.05) minus City + weather features."""
+    from catboost import CatBoostRegressor
+
     numeric = Pipeline([("imputer", SimpleImputer(strategy="median"))])
     preprocess = ColumnTransformer([("num", numeric, WX_FREE_FEATURES)], remainder="drop")
     model = CatBoostRegressor(iterations=500, depth=8, learning_rate=0.05,
                               loss_function=loss_function, random_seed=42, verbose=False)
     return Pipeline([("preprocess", preprocess), ("model", model)])
+
+
+def _deploy_staged(horizons=None):
+    """Deploy staged pooled models to canonical serving names (Level 3.51).
+
+    Backs up each canonical city-aware file to *_cityaware_backup.joblib the FIRST
+    time only (later weekly deploys never overwrite the original backup), then
+    copies staging -> canonical. Returns the deployed canonical filenames.
+    """
+    import shutil
+
+    deployed = []
+    for h in (horizons or HORIZONS):
+        pairs = [
+            (f"forecast_model_h{h}_pooled.joblib", f"forecast_model_h{h}.joblib"),
+            (f"forecast_model_h{h}_pooled_extended.joblib", f"forecast_model_h{h}_extended.joblib"),
+            (f"forecast_model_h{h}_q10_pooled_extended.joblib", f"forecast_model_h{h}_q10_extended.joblib"),
+            (f"forecast_model_h{h}_q90_pooled_extended.joblib", f"forecast_model_h{h}_q90_extended.joblib"),
+        ]
+        for staging_name, canonical_name in pairs:
+            staging = MODEL_DIR / staging_name
+            canonical = MODEL_DIR / canonical_name
+            if not staging.exists():
+                raise FileNotFoundError(f"staging model missing: {staging}")
+            backup = MODEL_DIR / (canonical.stem + "_cityaware_backup.joblib")
+            if canonical.exists() and not backup.exists():
+                shutil.copyfile(canonical, backup)
+            shutil.copyfile(staging, canonical)
+            deployed.append(canonical_name)
+    return deployed
 
 
 def _reindex_grid(combined):
@@ -253,6 +284,9 @@ def main():
                         help="retrain horizons even if staging files + result JSON exist")
     parser.add_argument("--horizon", type=int, default=None,
                         help="train a single horizon in this process (subprocess isolation)")
+    parser.add_argument("--deploy", action="store_true",
+                        help="after training, deploy staging models to canonical names "
+                             "(backup-once semantics; see _deploy_staged)")
     args = parser.parse_args()
 
     if args.horizon is not None:
@@ -264,6 +298,8 @@ def main():
         results[str(args.horizon)] = entry
         _write_results(results, base, ext, snap_start, snap_end)
         print(f"Wrote {OUT_JSON} (horizon {args.horizon} merged)", flush=True)
+        if args.deploy:
+            print(f"deployed: {_deploy_staged([args.horizon])}", flush=True)
         return 0
 
     results = {} if args.force else _load_results()
@@ -277,6 +313,8 @@ def main():
             cmd.append("--skip-ext-quantiles")
         print(f"spawning child: {' '.join(cmd)}", flush=True)
         subprocess.run(cmd, check=True)
+    if args.deploy:
+        print(f"deployed pooled models: {_deploy_staged()}", flush=True)
     print(f"Wrote {OUT_JSON}")
     return 0
 

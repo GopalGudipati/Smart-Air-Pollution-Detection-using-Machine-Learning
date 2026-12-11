@@ -1,8 +1,11 @@
 <#
 .SYNOPSIS
   Weekly Level-3.10 update cycle: ingest fresh OpenAQ measurements (city segments +
-  station-level history), retrain the extended models (all horizons), re-evaluate
-  the frozen 0.5 blend, and optionally commit + push the refreshed artifacts.
+  station-level history), retrain the pooled all-cities models (all horizons,
+  deployed to canonical serving names with backup-once semantics -- Level 3.51;
+  previously this step ran retrain_extended, which would have overwritten the
+  pooled canonical models with city-aware ones), re-evaluate the frozen 0.5 blend,
+  and optionally commit + push the refreshed artifacts.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\weekly_update.ps1
@@ -91,7 +94,7 @@ if (-not $SkipStations) {
         Write-Host "Station ingest failures: $($stationFailures -join ', ')" -ForegroundColor Yellow
     }
 }
-Invoke-Step "Retrain extended models (all horizons)" @("-m", "forecasting.retrain_extended")
+Invoke-Step "Retrain pooled all-cities models + deploy (all horizons)" @("-m", "forecasting.train_forecast_allcities", "--deploy")
 Invoke-Step "Re-evaluate frozen 0.5 blend on newest segments" @("-m", "forecasting.blend_evaluation")
 Invoke-Step "Run unit tests" @("-m", "unittest", "discover", "-s", "tests")
 
