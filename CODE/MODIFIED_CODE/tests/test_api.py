@@ -40,7 +40,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.47")
+            self.assertEqual(body["level"], "3.48")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -103,6 +103,14 @@ class TestPredictApi(unittest.TestCase):
         with mock.patch.object(app_module, "load_saved_pipeline", return_value=None):
             resp = CLIENT.post("/api/v1/predict", json=FULL_PAYLOAD)
         self.assertEqual(resp.status_code, 503)
+
+    def test_prediction_form_lists_all_lookup_cities(self):
+        # Level 3.48: detection form offers every lookup city (283), not just training cities.
+        resp = CLIENT.get("/prediction")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_data(as_text=True)
+        self.assertIn('<option value="Agartala"', body)
+        self.assertGreaterEqual(body.count("<option"), 283)
 
 
 class TestLookupApi(unittest.TestCase):

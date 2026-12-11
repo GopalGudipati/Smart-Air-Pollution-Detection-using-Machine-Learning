@@ -81,6 +81,7 @@ class TestSnapshotOnlyCities(unittest.TestCase):
         self.assertEqual(result["source"], "cpcb_snapshot")
         self.assertEqual(result["category"], "Satisfactory")
         self.assertEqual(result["city"], "Agartala")
+        self.assertEqual(result["ml_category"], "Satisfactory")  # mocked; city-blind since 3.48
         self.assertIsNone(result["weather"])  # no coordinates -> no weather fetch
 
     def test_snapshot_only_city_outside_week_gives_clear_error(self):

@@ -13,9 +13,9 @@ health advisory, and ERA5 weather for the date where available.
 Level 3.47: any city present in the CPCB snapshot parquet (283 cities) can be
 looked up for dates inside the snapshot week even without coordinates; the
 OpenAQ/CAMS fallbacks and weather need coordinates, so they stay limited to
-the 10 forecast cities (CITY_COORDS).
+the 10 forecast cities (CITY_COORDS). The Level-1 model served since Level 3.48 is
+city-blind (no City feature), so its label here is meaningful for every city.
 """
-import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -40,24 +40,6 @@ LEVEL1_MODEL = BASE / "models" / "model.joblib"
 IST = ZoneInfo("Asia/Kolkata")
 _CACHE = {}
 _CACHE_TTL = 1800
-_TRAINING_CITIES = None
-
-
-def _training_cities():
-    """Cities the shipped Level-1 model actually trained on (models/metrics.json data_info).
-
-    Level 3.47: for snapshot-only cities outside this set the model's City one-hot is
-    all-zero and its category is not meaningful, so _level1_predict returns None there
-    instead of a misleading label (measured NAQI is still reported). Empty set (metrics
-    unreadable) disables the suppression rather than hiding every prediction.
-    """
-    global _TRAINING_CITIES
-    if _TRAINING_CITIES is None:
-        try:
-            _TRAINING_CITIES = set(json.loads((BASE / "models" / "metrics.json").read_text())["data_info"]["cities"])
-        except Exception:
-            _TRAINING_CITIES = set()
-    return _TRAINING_CITIES
 
 
 _LEVEL1_MODEL = None
@@ -207,8 +189,6 @@ def _weather_daily(city, date_obj):
 def _level1_predict(city, date_obj, medians_ug):
     global _LEVEL1_MODEL
     try:
-        if _training_cities() and city not in _training_cities():
-            return None  # untrained city: City one-hot would be all-zero (Level 3.47)
         if _LEVEL1_MODEL is None:
             _LEVEL1_MODEL = joblib.load(LEVEL1_MODEL)
         row = {"City": city, "month": date_obj.month, "dayofweek": date_obj.weekday()}

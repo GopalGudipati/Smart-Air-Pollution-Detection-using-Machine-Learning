@@ -27,6 +27,9 @@ What was fixed vs. the original TK123941 code:
   bounding upload memory on the 512 MB worker.
 - Level 3.47: lookup covers every CPCB-snapshot city (283) for the snapshot week;
   forecast/dashboard remain the 10 trained/coordinate cities (honestly scoped).
+- Level 3.48: served Level-1 detector is now city-blind (no City feature;
+  model.joblib replaced after beating the city-aware model on both evaluations),
+  so detection works for every city; prediction form lists all lookup cities.
 """
 import json
 import os
@@ -70,7 +73,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.47"
+LEVEL_VERSION = "3.48"
 
 
 def _load_cached_model(path):
@@ -327,11 +330,13 @@ def model():
 
 @webapp.route("/prediction", methods=["GET", "POST"])
 def prediction():
+    from forecasting.cities import LOOKUP_CITIES
+
     if request.method != "POST":
-        return render_template("prediction.html")
+        return render_template("prediction.html", cities=LOOKUP_CITIES)
     pipeline = load_saved_pipeline()
     if pipeline is None:
-        return render_template("prediction.html",
+        return render_template("prediction.html", cities=LOOKUP_CITIES,
                                msg="No trained model found. Run train.py or use Model page first.")
     try:
         date_value = request.form.get("date") or pd.Timestamp.today().strftime("%Y-%m-%d")
@@ -343,13 +348,13 @@ def prediction():
                 continue
             row[field] = float(request.form[field])
     except (KeyError, ValueError) as exc:
-        return render_template("prediction.html",
+        return render_template("prediction.html", cities=LOOKUP_CITIES,
                                msg=f"Please fill every field with a valid number/date (problem: {exc}).")
     category, probability = _predict_category(pipeline, row)
     msg = f"Predicted AQI Category: {category}"
     if probability is not None:
         msg += f" (confidence {probability * 100:.1f}%)"
-    return render_template("prediction.html", msg=msg, category=category,
+    return render_template("prediction.html", cities=LOOKUP_CITIES, msg=msg, category=category,
                            advisory=HEALTH_ADVISORY[category])
 
 

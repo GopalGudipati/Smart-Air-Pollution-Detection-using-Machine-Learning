@@ -1,0 +1,93 @@
+{
+  "time_split": {
+    "cutoff": "2019-11-07",
+    "train_rows": 23643,
+    "test_rows": 5888,
+    "shipped": {
+      "accuracy": 0.8688858695652174,
+      "f1_macro": 0.7723842770950249
+    },
+    "city_blind": {
+      "accuracy": 0.8772078804347826,
+      "f1_macro": 0.7813801294907113,
+      "majority_baseline_accuracy": 0.37109375,
+      "per_class_f1": {
+        "Good": 0.9411187438665358,
+        "Satisfactory": 0.9522700814901047,
+        "Moderate": 0.8850040972411909,
+        "Poor": 0.5049751243781094,
+        "Very Poor": 0.6866028708133971,
+        "Severe": 0.7183098591549296
+      },
+      "per_class_support": {
+        "Good": 971.0,
+        "Satisfactory": 2185.0,
+        "Moderate": 1850.0,
+        "Poor": 428.0,
+        "Very Poor": 397.0,
+        "Severe": 57.0
+      }
+    }
+  },
+  "prospective_multicity": {
+    "rows": 1769,
+    "cities": [
+      "Ahmedabad",
+      "Bengaluru",
+      "Chennai",
+      "Delhi",
+      "Hyderabad",
+      "Kolkata",
+      "Lucknow",
+      "Mumbai",
+      "Patna",
+      "Pune"
+    ],
+    "shipped": {
+      "accuracy": 0.7213114754098361,
+      "f1_macro": 0.5963575457662033,
+      "majority_baseline_accuracy": 0.4821933295647258,
+      "per_class_f1": {
+        "Good": 0.8387096774193549,
+        "Satisfactory": 0.8781065088757396,
+        "Moderate": 0.8046242774566474,
+        "Poor": 0.411214953271028,
+        "Very Poor": 0.4169184290030212,
+        "Severe": 0.22857142857142856
+      },
+      "per_class_support": {
+        "Good": 34.0,
+        "Satisfactory": 455.0,
+        "Moderate": 853.0,
+        "Poor": 189.0,
+        "Very Poor": 208.0,
+        "Severe": 30.0
+      }
+    },
+    "city_blind": {
+      "accuracy": 0.7399660825325043,
+      "f1_macro": 0.6178827047953196,
+      "majority_baseline_accuracy": 0.4821933295647258,
+      "per_class_f1": {
+        "Good": 0.819672131147541,
+        "Satisfactory": 0.8554070473876063,
+        "Moderate": 0.8072887907233572,
+        "Poor": 0.4192139737991266,
+        "Very Poor": 0.5771428571428572,
+        "Severe": 0.22857142857142856
+      },
+      "per_class_support": {
+        "Good": 34.0,
+        "Satisfactory": 455.0,
+        "Moderate": 853.0,
+        "Poor": 189.0,
+        "Very Poor": 208.0,
+        "Severe": 30.0
+      }
+    }
+  },
+  "decision_rule": "Deploy city-blind only if time-split macro-F1 >= shipped - 0.03 AND prospective accuracy >= shipped - 0.02 (fixed before seeing results).",
+  "verdict": "deploy_cityblind_universal",
+  "saved_to": "model_cityblind.joblib",
+  "note": "City-blind pipeline drops the City feature (remainder='drop'), so any city string gets the identical pollutant-driven prediction. Deployed model remains the city-aware shipped model unless verdict is deploy_cityblind_universal."
+}

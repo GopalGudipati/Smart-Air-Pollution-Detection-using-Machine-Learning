@@ -101,32 +101,7 @@
 <!--								<a href="/upload" class="btn btn-primary btn-lg">Get Started</a>-->
 
                             <select name="city" style="width:187px; height:33.39px;" aria-label="City">
-                                <option value="Delhi">Delhi</option>
-                                <option value="Ahmedabad">Ahmedabad</option>
-                                <option value="Aizawl">Aizawl</option>
-                                <option value="Amaravati">Amaravati</option>
-                                <option value="Amritsar">Amritsar</option>
-                                <option value="Bengaluru">Bengaluru</option>
-                                <option value="Bhopal">Bhopal</option>
-                                <option value="Brajrajnagar">Brajrajnagar</option>
-                                <option value="Chandigarh">Chandigarh</option>
-                                <option value="Chennai">Chennai</option>
-                                <option value="Coimbatore">Coimbatore</option>
-                                <option value="Ernakulam">Ernakulam</option>
-                                <option value="Gurugram">Gurugram</option>
-                                <option value="Guwahati">Guwahati</option>
-                                <option value="Hyderabad">Hyderabad</option>
-                                <option value="Jaipur">Jaipur</option>
-                                <option value="Jorapokhar">Jorapokhar</option>
-                                <option value="Kochi">Kochi</option>
-                                <option value="Kolkata">Kolkata</option>
-                                <option value="Lucknow">Lucknow</option>
-                                <option value="Mumbai">Mumbai</option>
-                                <option value="Patna">Patna</option>
-                                <option value="Shillong">Shillong</option>
-                                <option value="Talcher">Talcher</option>
-                                <option value="Thiruvananthapuram">Thiruvananthapuram</option>
-                                <option value="Visakhapatnam">Visakhapatnam</option>
+                                {% for city in cities %}<option value="{{ city }}" {% if city == "Delhi" %}selected{% endif %}>{{ city }}</option>{% endfor %}
                             </select>
                             <input type="date" name="date" value="2019-01-01" aria-label="Date">
                             <input type="text" name="PM10" placeholder="Enter PM10 Value" aria-label="Enter PM10 Value"><br><br>
