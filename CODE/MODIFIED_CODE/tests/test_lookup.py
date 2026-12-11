@@ -1,4 +1,6 @@
 """Mock-based tests for forecasting.lookup source selection (no network, no API key)."""
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -55,6 +57,31 @@ class TestLookupSources(unittest.TestCase):
             result = lookup.build_lookup("Delhi", "2020-06-15")
         self.assertEqual(result["source"], "cams_archive")
         self.assertEqual(result["category"], "Very Poor")  # PM2.5 200 -> sub-index ~362
+
+    def test_weather_fetched_concurrently_with_source(self):
+        # Level 3.75: _weather_daily runs on a worker thread while the
+        # (slow) source chain runs on the calling thread; result identical.
+        lookup._CACHE.clear()
+        idents = {}
+
+        def slow_snapshot(city, date_obj):
+            idents["source"] = threading.get_ident()
+            time.sleep(0.05)
+            return {"source": "cpcb_snapshot", "label": "test", "medians_ug": {"PM2.5": 45.0},
+                    "stations_reporting": 2, "hours": 24}
+
+        def slow_weather(city, date_obj):
+            idents["weather"] = threading.get_ident()
+            time.sleep(0.05)
+            return {"temp_c": 20.0}
+
+        with mock.patch.object(lookup, "_from_snapshot", side_effect=slow_snapshot), \
+             mock.patch.object(lookup, "_weather_daily", side_effect=slow_weather), \
+             mock.patch.object(lookup, "_level1_predict", return_value="Satisfactory"):
+            result = lookup.build_lookup("Delhi", "2026-01-01")
+        self.assertEqual(result["weather"], {"temp_c": 20.0})
+        self.assertIn("weather", idents)
+        self.assertNotEqual(idents["weather"], idents["source"])
 
     def test_bad_date_rejected(self):
         with self.assertRaises(ValueError):

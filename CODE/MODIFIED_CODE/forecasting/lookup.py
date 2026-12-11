@@ -216,20 +216,34 @@ def build_lookup(city, date_str):
     if cached is not None and (time.monotonic() - cached[0]) < _CACHE_TTL:
         return cached[1]
 
-    fetched = _from_snapshot(city, date_obj)
-    if fetched is None and city in CITY_COORDS and date_obj <= _today_ist():
-        fetched = _from_openaq(city, date_obj)
-    if fetched is None and city in CITY_COORDS:
-        fetched = _from_cams(city, date_obj)
-    if fetched is None:
-        if city not in CITY_COORDS:
+    # Level 3.75: fetch the day's weather concurrently with the source
+    # fallback chain below instead of after it. Submitted only when it will
+    # actually be used (coordinates + past/today date), so snapshot-only
+    # cities and future dates never pay a speculative call; error paths
+    # never wait for it (shutdown(wait=False) in the finally).
+    weather_pool = None
+    weather_future = None
+    if date_obj <= _today_ist() and city in CITY_COORDS:
+        weather_pool = ThreadPoolExecutor(max_workers=1)
+        weather_future = weather_pool.submit(_weather_daily, city, date_obj)
+    try:
+        fetched = _from_snapshot(city, date_obj)
+        if fetched is None and city in CITY_COORDS and date_obj <= _today_ist():
+            fetched = _from_openaq(city, date_obj)
+        if fetched is None and city in CITY_COORDS:
+            fetched = _from_cams(city, date_obj)
+        if fetched is None:
+            if city not in CITY_COORDS:
+                raise LookupError(
+                    f"No snapshot data for {city} on {date_obj.isoformat()}: the CPCB snapshot covers "
+                    f"2025-12-25..2026-01-01 (measured). Outside that week, lookup supports the 10 "
+                    f"forecast cities with coordinates (OpenAQ/CAMS fallbacks).")
             raise LookupError(
-                f"No snapshot data for {city} on {date_obj.isoformat()}: the CPCB snapshot covers "
-                f"2025-12-25..2026-01-01 (measured). Outside that week, lookup supports the 10 "
-                f"forecast cities with coordinates (OpenAQ/CAMS fallbacks).")
-        raise LookupError(
-            f"No air-quality data available for {city} on {date_obj.isoformat()} from CPCB snapshot, "
-            f"OpenAQ or CAMS. Try a recent date (CAMS archive covers recent years; forecasts cover the next 7 days).")
+                f"No air-quality data available for {city} on {date_obj.isoformat()} from CPCB snapshot, "
+                f"OpenAQ or CAMS. Try a recent date (CAMS archive covers recent years; forecasts cover the next 7 days).")
+    finally:
+        if weather_pool is not None:
+            weather_pool.shutdown(wait=False)  # submitted future still completes/collects below
 
     medians_ug = fetched["medians_ug"]
     aqi_row = dict(medians_ug)
@@ -244,6 +258,14 @@ def build_lookup(city, date_str):
                 display.append((name, round(medians_ug[name] / 1000.0, 2), "mg/m³"))
             else:
                 display.append((name, round(medians_ug[name], 1), "µg/m³"))
+    weather = None
+    if weather_future is not None:
+        try:
+            weather = weather_future.result()
+        except Exception:
+            weather = None
+        finally:
+            weather_pool.shutdown(wait=False)
     result = {
         "city": city, "date": date_obj.isoformat(),
         "source": fetched["source"], "source_label": fetched["label"],
@@ -253,7 +275,7 @@ def build_lookup(city, date_str):
         "ml_category": ml_category,
         "ml_agrees": (ml_category == category) if (ml_category and category) else None,
         "pollutants": display,
-        "weather": _weather_daily(city, date_obj) if date_obj <= _today_ist() and city in CITY_COORDS else None,
+        "weather": weather,
     }
     _CACHE[cache_key] = (time.monotonic(), result)
     return result
