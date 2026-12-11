@@ -94,6 +94,10 @@ What was fixed vs. the original TK123941 code:
 - Level 3.70: print stylesheet (chrome/forms/map hidden, light-on-white
   variables even from dark mode incl. SVG chart classes, unbroken cards,
   expanded scroll tables). Station-history audit: still 1 cycle/city.
+- Level 3.71: OpenAQ latest-table stale-while-revalidate -- disk rows aged
+  30min-2h are served instantly while a single-flight background thread
+  refetches (atomic disk write, process-cache entry popped on completion);
+  older/absent caches still fetch synchronously.
 """
 import gzip
 import json
@@ -123,7 +127,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.70"
+LEVEL_VERSION = "3.71"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

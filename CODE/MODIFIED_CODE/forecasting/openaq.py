@@ -280,6 +280,45 @@ def _fetch_city_locations_uncached(city, pages=3, radius_m=25000):
     return locations.reset_index(drop=True)
 
 
+def _read_disk_rows(cache_path):
+    try:
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    rows = cached.get("rows") if isinstance(cached, dict) else None
+    return rows if isinstance(rows, list) else None
+
+
+# Level 3.71: stale-while-revalidate single-flight guard (one bg refresh/city).
+_REFRESH_LOCK = threading.Lock()
+_REFRESHING = set()
+
+
+def _refresh_latest_table(city, max_locations, fresh_hours, cache_path):
+    try:
+        _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path)
+        try:
+            from forecasting import live as _live_mod
+            _live_mod._CACHE.pop(f"openaq_latest:{city}", None)
+        except Exception:
+            pass
+    except Exception:
+        pass  # background refresh must never surface into a request
+    finally:
+        with _REFRESH_LOCK:
+            _REFRESHING.discard(city)
+
+
+def _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path):
+    with _REFRESH_LOCK:
+        if city in _REFRESHING:
+            return
+        _REFRESHING.add(city)
+    threading.Thread(target=_refresh_latest_table,
+                     args=(city, max_locations, fresh_hours, cache_path),
+                     daemon=True).start()
+
+
 def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False):
     """Latest measured values per *fresh* location near a city.
 
@@ -287,15 +326,32 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False)
     (checked on both the location's datetimeLast and the actual latest
     timestamps), duplicates by station name are collapsed keeping the freshest,
     so retired stations with years-old "latest" values never appear as live.
+
+    Level 3.71 stale-while-revalidate: a disk cache older than the TTL but
+    younger than 4x TTL is served immediately while a single background
+    thread refetches (paced calls would otherwise floor the first request
+    after expiry at ~13s); older/absent caches fetch synchronously as before.
     """
     cache_path = CACHE_DIR / f"openaq_latest_{city}.json"
-    if not force and _disk_fresh(cache_path):
-        try:
-            cached = json.loads(cache_path.read_text(encoding="utf-8"))
-            if isinstance(cached.get("rows"), list):
-                return cached["rows"]
-        except Exception:
-            pass  # corrupt cache -> refetch below
+    if not force and cache_path.exists():
+        if _disk_fresh(cache_path):
+            rows = _read_disk_rows(cache_path)
+            if rows is not None:
+                return rows
+        else:
+            try:
+                age = time.time() - cache_path.stat().st_mtime
+            except OSError:
+                age = None
+            if age is not None and age < DISK_CACHE_TTL_SECONDS * 4:
+                rows = _read_disk_rows(cache_path)
+                if rows is not None:
+                    _schedule_latest_table_refresh(city, max_locations, fresh_hours, cache_path)
+                    return rows
+    return _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path)
+
+
+def _fetch_latest_table_network(city, max_locations, fresh_hours, cache_path):
     from datetime import timedelta as _td
     cutoff = datetime.now(timezone.utc) - _td(hours=fresh_hours)
     locations = fetch_city_locations(city)
@@ -342,8 +398,10 @@ def fetch_city_latest_table(city, max_locations=12, fresh_hours=24, force=False)
     rows = list(best_by_name.values())[:max_locations]
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(),
-                                          "rows": rows}, default=str), encoding="utf-8")
+        tmp_path = cache_path.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(),
+                                        "rows": rows}, default=str), encoding="utf-8")
+        tmp_path.replace(cache_path)  # Level 3.71: atomic (bg refresh may overlap reads)
     except Exception:
         pass  # cache write failure must never break the live response
     return rows

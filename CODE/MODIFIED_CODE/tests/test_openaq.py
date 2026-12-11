@@ -127,6 +127,38 @@ class TestDiskCache(unittest.TestCase):
         self.assertEqual(len(calls), 12)
         self.assertEqual(len(rows), 12)
 
+    def test_stale_disk_cache_served_and_refreshed_in_background(self):
+        # Level 3.71 SWR: 40-min-old disk rows return immediately; the
+        # background thread refetches and rewrites the disk cache.
+        stale = [{"location": "Stale Station", "locality": "Delhi",
+                  "datetime_utc": "2026-12-11T00:00:00Z", "parameters": {"PM2.5": 1.0},
+                  "aqi": 10, "category": "Good", "dominant": "PM2.5"}]
+        locs = pd.DataFrame({"location_id": [7], "name": ["Fresh Station"],
+                             "locality": ["Delhi"], "datetime_last_utc": ["2026-12-11T00:00:00Z"]})
+        latest = [{"aqi_name": "PM2.5", "value_ugm3": 10.0, "datetime_utc": "2026-12-11T01:00:00Z"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+            p = cache_dir / "openaq_latest_Delhi.json"
+            p.write_text(json.dumps({"fetched_at": "2026-12-11T00:00:00+00:00", "rows": stale}),
+                         encoding="utf-8")
+            old = time.time() - 2400  # 40 min: past TTL (1800s), inside SWR window (4x TTL)
+            os.utime(p, (old, old))
+            with mock.patch.object(openaq, "CACHE_DIR", cache_dir), \
+                 mock.patch.object(openaq, "fetch_city_locations", return_value=locs), \
+                 mock.patch.object(openaq, "relevant_sensors", return_value=[{"sensor_id": 1}]), \
+                 mock.patch.object(openaq, "location_is_fresh", return_value=True), \
+                 mock.patch.object(openaq, "parse_latest", return_value=latest), \
+                 mock.patch.object(openaq, "_get", return_value={}):
+                got = openaq.fetch_city_latest_table("Delhi")
+                self.assertEqual(got, stale)  # served instantly, not blocked on refetch
+                deadline = time.time() + 5
+                while "Delhi" in openaq._REFRESHING and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertNotIn("Delhi", openaq._REFRESHING)
+            refreshed = json.loads(p.read_text(encoding="utf-8"))["rows"]
+        self.assertEqual(len(refreshed), 1)
+        self.assertEqual(refreshed[0]["location"], "Fresh Station")
+
     def test_expired_disk_cache_refetches(self):
         with tempfile.TemporaryDirectory() as tmp:
             cache_dir = Path(tmp)
