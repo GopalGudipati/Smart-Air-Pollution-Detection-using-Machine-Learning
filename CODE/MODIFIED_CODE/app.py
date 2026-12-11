@@ -153,6 +153,8 @@ What was fixed vs. the original TK123941 code:
 - Level 3.87: worldwide live dashboard -- ?place= geocodes any place for
   the weather/CAMS dashboard and nearby OpenAQ stations (coords fetchers
   + SWR latest-table generalised); the 10-city table/map stay the overview.
+- Level 3.88: place marker on the dashboard map -- the geocoded place joins
+  the overview map (fitBounds spans it) with its live PM2.5/temp popup.
 """
 import gzip
 import json
@@ -183,7 +185,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.87"
+LEVEL_VERSION = "3.88"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -912,10 +914,17 @@ def live():
                 station_analysis = json.loads(station_path.read_text(encoding="utf-8"))
         except Exception:
             station_analysis = None
+    # Level 3.88: place marker joins the overview map (fitBounds includes it).
+    map_cities = all_cities
+    if coords and dashboard:
+        place_marker = {"city": display_city, "lat": coords[0], "lon": coords[1],
+                        "pm2_5_cams": dashboard["aq_current"].get("pm2_5"),
+                        "temp_c": dashboard["weather_current"].get("temperature_2m")}
+        map_cities = [*all_cities, place_marker]
     return render_template(
         "live.html", cities=FORECAST_CITIES, selected_city=display_city, msg=msg,
         dashboard=dashboard, chart_svg=chart_svg, all_cities=all_cities,
-        map_cities=all_cities, snapshot=snapshot, station_analysis=station_analysis,
+        map_cities=map_cities, snapshot=snapshot, station_analysis=station_analysis,
         openaq_configured=openaq_mod.is_configured(), openaq_table=openaq_table,
         openaq_error=openaq_error)
 

@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.87")
+            self.assertEqual(body["level"], "3.88")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -570,6 +570,8 @@ class TestRouteSweep(unittest.TestCase):
             resp = CLIENT.get("/live?place=London")
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"London, United Kingdom", resp.data)
+        # Level 3.88: place marker also lands in the map's tojson payload.
+        self.assertGreaterEqual(resp.data.count(b"London, United Kingdom"), 2)
         dash_mock.assert_called_once_with(51.5, -0.12, "London, United Kingdom", force=False)
         latest_mock.assert_called_once()
 
