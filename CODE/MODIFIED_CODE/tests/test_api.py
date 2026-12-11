@@ -360,5 +360,22 @@ class TestSessionIsolation(unittest.TestCase):
         self.assertIn(b"Predicted AQI Category: Severe", resp.data)
 
 
+class TestRouteSweep(unittest.TestCase):
+    """Level 3.41: every GET page route renders; orphan legacy template pages stay gone."""
+
+    def test_get_routes_ok(self):
+        for path in ("/", "/lookup", "/load", "/view", "/preprocess", "/model",
+                     "/prediction", "/forecast"):
+            with self.subTest(path=path):
+                self.assertEqual(CLIENT.get(path).status_code, 200)
+
+    def test_legacy_template_pages_removed(self):
+        # about/contact/services were generic FreeHTML5 demo templates with no routes
+        # and no links from app pages (production sweep 2026-12-11); deleted at 3.41.
+        for path in ("/about", "/contact", "/services"):
+            with self.subTest(path=path):
+                self.assertEqual(CLIENT.get(path).status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
