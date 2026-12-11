@@ -61,7 +61,8 @@ def main():
     qual = qualifying_cities()
     print(f"qualifying cities (>={MIN_STATION_DAYS} station-days): {len(qual)}")
     coords, failed = {}, []
-    for city, row in qual.iterrows():
+    for raw_city, row in qual.iterrows():
+        city = str(raw_city).strip()  # source has trailing-space names (e.g. "Kurukshetra ")
         hit = None
         for name in [city] + ALIASES.get(city, []):
             hit = _geocode(name, admin1=row["state"]) or _geocode(name)

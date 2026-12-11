@@ -46,6 +46,7 @@ def main():
     for col in ("AQI", "stations_reporting"):
         if col in hourly.columns:
             hourly[col] = hourly[col].astype("float32")
+    hourly["City"] = hourly["City"].astype(str).str.strip()  # source has trailing-space names
     hourly = hourly.sort_values(["City", "Timestamp"]).reset_index(drop=True)
     OUT_FULL.parent.mkdir(parents=True, exist_ok=True)
     hourly.to_csv(OUT_FULL, index=False, compression="gzip")

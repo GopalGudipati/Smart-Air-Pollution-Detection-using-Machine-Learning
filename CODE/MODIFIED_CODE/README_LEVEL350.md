@@ -55,3 +55,12 @@ city-invariance. Existing mocked HTML/API tests unchanged in behaviour.
 - `app.py` (tail serving, mode-aware validation, dropdowns, level → 3.50)
 - `tests/test_aqi_features.py`, `tests/test_api.py`, `tests/test_level1_cityblind.py`
 - `notebooks/24_allcities_forecast.ipynb`, docs regen, `README_LEVEL350.md`, `README.md` row
+
+## Fixup (same level, second commit)
+Pre-deploy review caught a trailing-space defect: the source City `Kurukshetra ` (space
+suffix) had propagated into `COORDS_EXTRA`/`TRAINING_CITIES` keys and its tail filename,
+while validation/dropdowns use stripped names — dataset mode for that city would have
+404'd. Fixed by stripping City values in the geocoder, the dataset builder, the committed
+`cities.py` block, `hourly_allcities.csv.gz` and the tail file (renamed), plus a regression
+test (`test_dataset_mode_accepts_stripped_training_city`). Verified locally end-to-end:
+Kurukshetra dataset +24h 129.0 → 145.2 Moderate.

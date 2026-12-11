@@ -293,6 +293,13 @@ class TestForecastApi(unittest.TestCase):
             resp = CLIENT.get(f"/api/v1/forecast?city={snapshot_only}&horizon=24&mode=snapshot")
         self.assertEqual(resp.status_code, 200)
 
+    def test_dataset_mode_accepts_stripped_training_city(self):
+        # Level 3.50 fixup: source City "Kurukshetra " has a trailing space; the
+        # stripped name must validate against TRAINING_CITIES (dataset mode).
+        with mock.patch.object(app_module, "_run_forecast", return_value=_fake_forecast_result()):
+            resp = CLIENT.get("/api/v1/forecast?city=Kurukshetra&horizon=24&mode=dataset")
+        self.assertEqual(resp.status_code, 200)
+
     def test_live_and_dataset_reject_snapshot_only_city(self):
         snapshot_only = sorted(set(SNAPSHOT_CITIES) - set(TRAINING_CITIES))[0]
         for mode in ("live", "dataset"):
