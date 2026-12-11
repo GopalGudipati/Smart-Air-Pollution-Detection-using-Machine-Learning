@@ -39,7 +39,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.29")
+            self.assertEqual(body["level"], "3.31")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -220,6 +220,52 @@ class TestForecastApi(unittest.TestCase):
         self.assertEqual(result["predicted"], 250.0)
         self.assertEqual(result["interval"], (250.0, 350.0))
         self.assertIn("Snapshot origin:", result["interval_note"])
+        self.assertIn("not prospectively validated", result["interval_note"])
+
+    def test_openaq_mode_gets_interval(self):
+        # Level 3.31 integration: _run_forecast in openaq mode attaches an extended-
+        # quantile interval with the OpenAQ coverage caveat (same stub geometry as the
+        # snapshot test: point stub 300, q10 250, q90 350, current 200 -> point 250).
+        stamps = pd.date_range("2026-11-27", periods=200, freq="h")
+        frame = pd.DataFrame({"City": "Delhi", "Timestamp": stamps, "AQI": [200.0] * 200,
+                              "temp_c": [20.0] * 200, "humidity_pct": [50.0] * 200,
+                              "wind_speed_kph": [5.0] * 200})
+
+        class _Stub:
+            def __init__(self, value):
+                self.value = value
+
+            def predict(self, features):
+                return np.array([[self.value]])
+
+        loaded = []
+
+        def fake_load(path):
+            name = str(path)
+            stub = _Stub(250.0) if "q10" in name else _Stub(350.0) if "q90" in name else _Stub(300.0)
+            app_module._FORECAST_CACHE[path] = stub
+            loaded.append(path)
+            return stub
+
+        app_module._FORECAST_CACHE.pop("openaq_frame:Delhi", None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                for suffix in ("forecast_model_h24.joblib",
+                               "forecast_model_h24_q10_extended.joblib",
+                               "forecast_model_h24_q90_extended.joblib"):
+                    (tmp_path / suffix).touch()
+                with mock.patch.object(app_module, "FORECAST_MODEL_DIR", tmp_path), \
+                     mock.patch.object(app_module, "_load_cached_model", side_effect=fake_load), \
+                     mock.patch("forecasting.openaq.build_openaq_frame", return_value=frame):
+                    result = app_module._run_forecast("Delhi", "openaq", 24)
+        finally:
+            for path in loaded:
+                app_module._FORECAST_CACHE.pop(path, None)
+            app_module._FORECAST_CACHE.pop("openaq_frame:Delhi", None)
+        self.assertEqual(result["predicted"], 250.0)
+        self.assertEqual(result["interval"], (250.0, 350.0))
+        self.assertIn("OpenAQ origin:", result["interval_note"])
         self.assertIn("not prospectively validated", result["interval_note"])
 
     def test_html_forecast_page_still_renders(self):
