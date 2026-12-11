@@ -110,6 +110,10 @@ What was fixed vs. the original TK123941 code:
 - Level 3.75: lookup fetches the day's weather concurrently with the
   snapshot->OpenAQ->CAMS fallback chain (submitted up-front only when
   coords+past/today mean it will be used; error paths never wait for it).
+- Level 3.76: post-declutter sweep -- operational files (weekly script,
+  Dockerfile, CI workflows, render.yaml, DEPLOY.md) verified free of
+  removed-route references (guard test); docs-generator present-tense
+  upload/CSV-export/session prose corrected; docker example tags -> latest.
 """
 import gzip
 import json
@@ -139,7 +143,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.75"
+LEVEL_VERSION = "3.76"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

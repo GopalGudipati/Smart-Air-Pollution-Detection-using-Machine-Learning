@@ -28,8 +28,8 @@ Config is in `CODE/MODIFIED_CODE/fly.toml` (Singapore region, 1 GB shared machin
 ## Option C — Docker anywhere
 ```powershell
 cd CODE\MODIFIED_CODE
-docker build -t smart-air-pollution:level345 .
-docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level345   # --env-file optional (OpenAQ)
+docker build -t smart-air-pollution:latest .
+docker run -d -p 5000:5000 --env-file .env smart-air-pollution:latest   # --env-file optional (OpenAQ)
 ```
 The image binds via `$PORT` (default 5000), so it also drops onto Render/Fly/Railway-style platforms unchanged.
 `.env` is excluded from the image by `.dockerignore` — pass secrets via the platform's env settings, never baked in.

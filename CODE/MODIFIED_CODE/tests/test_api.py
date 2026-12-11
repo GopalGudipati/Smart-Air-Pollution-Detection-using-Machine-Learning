@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.75")
+            self.assertEqual(body["level"], "3.76")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -383,6 +383,24 @@ class TestRouteSweep(unittest.TestCase):
         sitemap = CLIENT.get("/sitemap.xml").data
         for gone in (b"/load", b"/view", b"/preprocess", b"/model"):
             self.assertNotIn(gone, sitemap)
+
+    def test_ops_files_have_no_removed_route_refs(self):
+        # Level 3.76: weekly automation, Docker, CI, render.yaml and DEPLOY
+        # must not reference the routes deleted at 3.66 (word-boundary
+        # matched so /models/... paths are not false positives).
+        repo = app_module.BASE_DIR.parent.parent
+        ops_files = [app_module.BASE_DIR / "scripts" / "weekly_update.ps1",
+                     app_module.BASE_DIR / "Dockerfile",
+                     repo / "render.yaml",
+                     repo / "DEPLOY.md",
+                     *sorted((repo / ".github" / "workflows").glob("*.yml"))]
+        pattern = re.compile(r"(?<![\w])/(?:load|view|preprocess|model)(?![\w])")
+        for path in ops_files:
+            with self.subTest(file=path.name):
+                self.assertFalse(pattern.search(path.read_text(encoding="utf-8")), path)
+        gen = (app_module.BASE_DIR / "scripts" / "generate_submission_docs.py").read_text(encoding="utf-8")
+        self.assertNotIn("upload-based Level-1 flow", gen)
+        self.assertNotIn("level345", gen)
 
     def test_no_legacy_html_hrefs_in_templates(self):
         # Level 3.43: surviving templates must not link to *.html files (the pre-Flask
