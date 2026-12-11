@@ -36,7 +36,7 @@ class TestFetchJsonRetry(unittest.TestCase):
              mock.patch.object(live_mod.time, "sleep") as sleep:
             self.assertEqual(live_mod._fetch_json("http://example.test/x"), {"ok": True})
             self.assertEqual(urlopen.call_count, 3)
-            self.assertEqual([c.args[0] for c in sleep.call_args_list], [2.0, 5.0])
+            self.assertEqual([c.args[0] for c in sleep.call_args_list], [1.0, 2.0])
 
     def test_retry_after_header_honoured(self):
         with mock.patch.object(live_mod.urllib.request, "urlopen",
@@ -44,7 +44,7 @@ class TestFetchJsonRetry(unittest.TestCase):
              mock.patch.object(live_mod.time, "sleep") as sleep:
             self.assertEqual(live_mod._fetch_json("http://example.test/x"), {"ok": True})
             self.assertEqual(urlopen.call_count, 2)
-            self.assertEqual(sleep.call_args_list[0].args[0], 7.0)
+            self.assertEqual(sleep.call_args_list[0].args[0], 3.0)  # Retry-After 7 capped at 3s (proxy budget)
 
     def test_persistent_5xx_raises_after_3_attempts(self):
         with mock.patch.object(live_mod.urllib.request, "urlopen",

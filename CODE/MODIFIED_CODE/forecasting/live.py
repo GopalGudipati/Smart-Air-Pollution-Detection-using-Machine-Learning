@@ -53,10 +53,13 @@ def _fetch_json(url, timeout=60):
     Render's shared egress IP draws Open-Meteo HTTP 429s (observed production
     live-mode failures); transient bursts clear within seconds, while a
     persistent quota still surfaces as the caller's graceful error after the
-    final attempt. Non-retryable 4xx raise immediately. Worst-case added wait
-    is ~12 s (plus a capped Retry-After), far inside the 300 s worker timeout.
+    final attempt. Non-retryable 4xx raise immediately. Total wait is capped
+    at ~3 s of sleeps (Retry-After honoured up to 3 s): the first deployment
+    allowed up to 70 s of waits and Render's proxy timed out into an HTML 502
+    gateway page instead of the app's JSON error -- waits must stay well
+    under the proxy limit (post-deploy finding, Level 3.40 fixup).
     """
-    delays = (2.0, 5.0)
+    delays = (1.0, 2.0)
     last_exc = None
     for attempt in range(3):
         wait = delays[min(attempt, len(delays) - 1)]
@@ -72,7 +75,7 @@ def _fetch_json(url, timeout=60):
             retry_after = headers.get("Retry-After") if headers is not None else None
             if retry_after:
                 try:
-                    wait = min(float(retry_after), 30.0)
+                    wait = min(float(retry_after), 3.0)
                 except (TypeError, ValueError):
                     pass
         except (urllib.error.URLError, OSError) as exc:

@@ -29,5 +29,13 @@ funnel for all Open-Meteo calls — had **no retry**.
 ## Honest limits
 Retry helps transient bursts; a persistent shared-IP quota on Render may still 429 for a
 while — live mode then still returns the graceful 502 JSON (snapshot mode is the recommended
-measured origin regardless, per its long-standing labelling). The post-deploy live retest
-of `mode=live` was run immediately after this level shipped (result in the session summary).
+measured origin regardless, per its long-standing labelling).
+
+## Post-deploy finding + fixup (same level, second commit)
+The first deployment's retry waits (delays 2 s/5 s, Retry-After capped at 30 s; worst case
+~70 s across the two fetches in `build_live_frame`) exceeded Render's proxy timeout:
+production live-mode returned Render's **HTML** 502 gateway page instead of the app's JSON
+error — worse than the pre-fix fast-fail. Fixed by capping the total wait budget
+(delays 1 s/2 s, Retry-After capped at 3 s → worst case ~15 s across both fetches, well
+under the proxy limit) and updating the two affected test expectations. Secure cookie
+verified on production (`Secure; HttpOnly; Path=/; SameSite=Lax`).
