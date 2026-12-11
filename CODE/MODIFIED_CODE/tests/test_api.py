@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.68")
+            self.assertEqual(body["level"], "3.69")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -548,6 +548,16 @@ class TestRouteSweep(unittest.TestCase):
             self.assertIn('class="split"', tpl, name)
         index = (app_module.BASE_DIR / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("grid grid-cards", index)
+
+    def test_mobile_header_structure(self):
+        # Level 3.69: toggle is a .nav-inner child AFTER </nav> (so <=980px
+        # CSS can put brand+toggle on row 1, links scrolling on row 2), and
+        # the 220px field basis is disabled in the <=720px column form.
+        base = (app_module.BASE_DIR / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertLess(base.index("</nav>"), base.index('id="themeToggle"'))
+        css = (app_module.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn(".site-header nav { order: 3; width: 100%", css)
+        self.assertIn(".field { flex-basis: auto; }", css)
 
     def test_no_legacy_static_assets(self):
         # Level 3.65: the FreeHTML5 bundle (sass/js/fonts/images/legacy css)

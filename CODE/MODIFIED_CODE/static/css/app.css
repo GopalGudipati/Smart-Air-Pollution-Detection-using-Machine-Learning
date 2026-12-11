@@ -423,9 +423,12 @@ img.leaflet-marker-icon.leaflet-interactive {
 .grid-cards { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 #map { height: 440px; }
 @media (max-width: 980px) {
+  /* Level 3.69: brand + toggle share row 1, links scroll on row 2 (toggle is
+     now a .nav-inner child, after </nav>, so order/width can place it). */
   .nav-inner { flex-wrap: wrap; }
-  .site-header nav { flex-wrap: wrap; }
-  .nav-links { flex-wrap: wrap; overflow: visible; }
+  .site-header nav { order: 3; width: 100%; flex-wrap: nowrap; }
+  .nav-links { flex-wrap: nowrap; overflow-x: auto; }
+  .theme-toggle { margin-left: auto; }
 }
 @media (max-width: 720px) {
   #map { height: 320px; }
@@ -439,6 +442,7 @@ img.leaflet-marker-icon.leaflet-interactive {
   .nav-inner { padding: 8px 14px; }
   .container { padding-left: 14px; padding-right: 14px; }
   .form-row { flex-direction: column; align-items: stretch; }
+  .field { flex-basis: auto; } /* 3.69: 220px basis would become a height here */
   .btn { width: 100%; }
 }
 

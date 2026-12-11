@@ -88,6 +88,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.68: layout overhaul -- 1240px shell, no-wrap header (toggle no
   longer drops to a second row), growing form fields, two-column split
   rows for lookup/forecast result data, wider home cards, taller map.
+- Level 3.69: mobile header -- theme toggle moved out of <nav> into the
+  header flex row (brand+toggle row 1, scrollable links row 2 at <=980px);
+  .field flex-basis guard at <=720px. Home performance trace: 0 long tasks.
 """
 import gzip
 import json
@@ -117,7 +120,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.68"
+LEVEL_VERSION = "3.69"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
