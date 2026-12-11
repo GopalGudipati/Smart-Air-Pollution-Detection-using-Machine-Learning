@@ -9,7 +9,13 @@ presented as measured. The report includes the measured/modelled NAQI for the
 date (computed from fetched pollutants), the Level-1 ML category prediction
 (same pollutants, PM2.5 excluded from features), dominant pollutant, a general
 health advisory, and ERA5 weather for the date where available.
+
+Level 3.47: any city present in the CPCB snapshot parquet (283 cities) can be
+looked up for dates inside the snapshot week even without coordinates; the
+OpenAQ/CAMS fallbacks and weather need coordinates, so they stay limited to
+the 10 forecast cities (CITY_COORDS).
 """
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -34,9 +40,43 @@ LEVEL1_MODEL = BASE / "models" / "model.joblib"
 IST = ZoneInfo("Asia/Kolkata")
 _CACHE = {}
 _CACHE_TTL = 1800
+_TRAINING_CITIES = None
+
+
+def _training_cities():
+    """Cities the shipped Level-1 model actually trained on (models/metrics.json data_info).
+
+    Level 3.47: for snapshot-only cities outside this set the model's City one-hot is
+    all-zero and its category is not meaningful, so _level1_predict returns None there
+    instead of a misleading label (measured NAQI is still reported). Empty set (metrics
+    unreadable) disables the suppression rather than hiding every prediction.
+    """
+    global _TRAINING_CITIES
+    if _TRAINING_CITIES is None:
+        try:
+            _TRAINING_CITIES = set(json.loads((BASE / "models" / "metrics.json").read_text())["data_info"]["cities"])
+        except Exception:
+            _TRAINING_CITIES = set()
+    return _TRAINING_CITIES
+
+
 _LEVEL1_MODEL = None
+_SNAPSHOT_CITY_SET = None
 _AQ_PARAMS = {"pm25": "PM2.5", "pm10": "PM10", "no2": "NO2", "so2": "SO2",
               "o3": "O3", "co": "CO", "nh3": "NH3"}
+
+
+def _snapshot_cities():
+    """Stripped city names present in the CPCB snapshot (cached; empty if unloadable)."""
+    global _SNAPSHOT_CITY_SET
+    if _SNAPSHOT_CITY_SET is None:
+        try:
+            cities = {str(c).strip() for c in live_mod.load_snapshot()["City"].dropna().unique()}
+        except Exception:
+            cities = set()
+        if cities:
+            _SNAPSHOT_CITY_SET = cities
+    return _SNAPSHOT_CITY_SET or set()
 
 
 def _today_ist():
@@ -48,7 +88,7 @@ def _from_snapshot(city, date_obj):
         df = live_mod.load_snapshot()
     except Exception:
         return None
-    day = df[(df["City"] == city) & (df["Timestamp"].dt.date == date_obj)]
+    day = df[(df["City"].astype(str).str.strip() == city) & (df["Timestamp"].dt.date == date_obj)]
     if day.empty:
         return None
     cols = [c for c in ["PM2.5", "PM10", "NO", "NO2", "NOx", "NH3", "CO", "SO2", "O3"] if c in day.columns]
@@ -167,6 +207,8 @@ def _weather_daily(city, date_obj):
 def _level1_predict(city, date_obj, medians_ug):
     global _LEVEL1_MODEL
     try:
+        if _training_cities() and city not in _training_cities():
+            return None  # untrained city: City one-hot would be all-zero (Level 3.47)
         if _LEVEL1_MODEL is None:
             _LEVEL1_MODEL = joblib.load(LEVEL1_MODEL)
         row = {"City": city, "month": date_obj.month, "dayofweek": date_obj.weekday()}
@@ -182,7 +224,8 @@ def _level1_predict(city, date_obj, medians_ug):
 
 def build_lookup(city, date_str):
     """Full report for one city+date. Raises ValueError for a bad date/city, LookupError if no source has data."""
-    if city not in CITY_COORDS:
+    city = str(city).strip()
+    if city not in CITY_COORDS and city not in _snapshot_cities():
         raise ValueError(f"Unknown city '{city}'.")
     try:
         date_obj = datetime.strptime(date_str, "%Y-%m-%d").date()
@@ -194,11 +237,16 @@ def build_lookup(city, date_str):
         return cached[1]
 
     fetched = _from_snapshot(city, date_obj)
-    if fetched is None and date_obj <= _today_ist():
+    if fetched is None and city in CITY_COORDS and date_obj <= _today_ist():
         fetched = _from_openaq(city, date_obj)
-    if fetched is None:
+    if fetched is None and city in CITY_COORDS:
         fetched = _from_cams(city, date_obj)
     if fetched is None:
+        if city not in CITY_COORDS:
+            raise LookupError(
+                f"No snapshot data for {city} on {date_obj.isoformat()}: the CPCB snapshot covers "
+                f"2025-12-25..2026-01-01 (measured). Outside that week, lookup supports the 10 "
+                f"forecast cities with coordinates (OpenAQ/CAMS fallbacks).")
         raise LookupError(
             f"No air-quality data available for {city} on {date_obj.isoformat()} from CPCB snapshot, "
             f"OpenAQ or CAMS. Try a recent date (CAMS archive covers recent years; forecasts cover the next 7 days).")
@@ -225,7 +273,7 @@ def build_lookup(city, date_str):
         "ml_category": ml_category,
         "ml_agrees": (ml_category == category) if (ml_category and category) else None,
         "pollutants": display,
-        "weather": _weather_daily(city, date_obj) if date_obj <= _today_ist() else None,
+        "weather": _weather_daily(city, date_obj) if date_obj <= _today_ist() and city in CITY_COORDS else None,
     }
     _CACHE[cache_key] = (time.monotonic(), result)
     return result

@@ -40,7 +40,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.44")
+            self.assertEqual(body["level"], "3.47")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -62,6 +62,11 @@ class TestCitiesApi(unittest.TestCase):
         delhi = body["coordinates"]["Delhi"]
         self.assertAlmostEqual(delhi["lat"], 28.6139)
         self.assertAlmostEqual(delhi["lon"], 77.2090)
+        # Level 3.47: lookup covers every snapshot city, not just the coordination set.
+        self.assertIn("Agartala", body["snapshot_cities"])
+        self.assertEqual(len(body["snapshot_cities"]), 283)
+        self.assertEqual(len(body["lookup_cities"]), 283)
+        self.assertIn("Delhi", body["lookup_cities"])
 
 
 class TestPredictApi(unittest.TestCase):

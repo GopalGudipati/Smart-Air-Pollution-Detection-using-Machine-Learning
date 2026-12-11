@@ -25,6 +25,8 @@ What was fixed vs. the original TK123941 code:
   handler (JSON for /api/*), and a 204 favicon route.
 - Level 3.44: 16 MB upload cap (MAX_CONTENT_LENGTH) with a friendly 413 handler,
   bounding upload memory on the 512 MB worker.
+- Level 3.47: lookup covers every CPCB-snapshot city (283) for the snapshot week;
+  forecast/dashboard remain the 10 trained/coordinate cities (honestly scoped).
 """
 import json
 import os
@@ -68,7 +70,7 @@ webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 _SESSION_STATES = {}
 _MAX_SESSIONS = 8
 ALGO_BY_INT = {1: "lr", 2: "rf", 3: "dt", 4: "catboost"}
-LEVEL_VERSION = "3.44"
+LEVEL_VERSION = "3.47"
 
 
 def _load_cached_model(path):
@@ -200,40 +202,42 @@ def _not_found(exc):
     """Level 3.43: friendly 404 -- JSON for /api/*, the lookup page (with message) otherwise."""
     if request.path.startswith("/api/"):
         return jsonify({"error": f"Not found: {request.path}"}), 404
-    from forecasting.cities import FORECAST_CITIES
+    from forecasting.cities import LOOKUP_CITIES
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
-    return render_template("lookup.html", cities=FORECAST_CITIES, selected_city="Delhi",
+    return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city="Delhi",
                            selected_date=today_str,
                            msg=f"Page not found: {request.path} — use the lookup below or the navigation above."), 404
 
 
 @webapp.route("/")
 def index():
-    from forecasting.cities import FORECAST_CITIES
+    from forecasting.cities import LOOKUP_CITIES
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
-    return render_template("index.html", cities=FORECAST_CITIES, today_date=today_str)
+    return render_template("index.html", cities=LOOKUP_CITIES, today_date=today_str)
 
 
 @webapp.route("/lookup", methods=["GET", "POST"])
 def lookup():
-    """Level 3.21: the simple path -- user gives only city + date, system fetches everything."""
-    from forecasting.cities import FORECAST_CITIES
+    """Level 3.21: the simple path -- user gives only city + date, system fetches everything.
+    Level 3.47: any LOOKUP_CITIES city works (283 snapshot cities for snapshot-week dates;
+    the 10 coordinate cities keep OpenAQ/CAMS fallbacks outside that week)."""
+    from forecasting.cities import LOOKUP_CITIES
     from forecasting.lookup import build_lookup
 
     today_str = pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
     city = request.values.get("city", "Delhi")
     date_str = request.values.get("date", today_str)
-    if city not in FORECAST_CITIES:
+    if city not in LOOKUP_CITIES:
         city = "Delhi"
     if request.method != "POST":
-        return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+        return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city=city,
                                selected_date=date_str)
     try:
         result = build_lookup(city, date_str)
     except (ValueError, LookupError) as exc:
-        return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+        return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city=city,
                                selected_date=date_str, msg=str(exc))
-    return render_template("lookup.html", cities=FORECAST_CITIES, selected_city=city,
+    return render_template("lookup.html", cities=LOOKUP_CITIES, selected_city=city,
                            selected_date=date_str, result=result)
 
 
@@ -698,11 +702,15 @@ def healthz():
 
 @webapp.route("/api/v1/cities")
 def api_cities():
-    """Level 3.23: the 10 forecast cities with coordinates (for maps/clients)."""
-    from forecasting.cities import CITY_COORDS
+    """Level 3.23: the 10 forecast cities with coordinates (for maps/clients).
+    Level 3.47: also snapshot_cities (283 CPCB-snapshot cities) and lookup_cities (their
+    union -- every city /api/v1/lookup accepts)."""
+    from forecasting.cities import CITY_COORDS, LOOKUP_CITIES, SNAPSHOT_CITIES
     return jsonify({
         "cities": list(CITY_COORDS.keys()),
         "coordinates": {city: {"lat": lat, "lon": lon} for city, (lat, lon) in CITY_COORDS.items()},
+        "snapshot_cities": SNAPSHOT_CITIES,
+        "lookup_cities": LOOKUP_CITIES,
     })
 
 

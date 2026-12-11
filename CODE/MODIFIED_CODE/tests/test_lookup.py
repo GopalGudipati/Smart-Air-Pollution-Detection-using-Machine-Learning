@@ -61,5 +61,37 @@ class TestLookupSources(unittest.TestCase):
             lookup.build_lookup("Delhi", "not-a-date")
 
 
+class TestSnapshotOnlyCities(unittest.TestCase):
+    """Level 3.47: cities without coordinates work via the snapshot week only."""
+
+    def setUp(self):
+        lookup._SNAPSHOT_CITY_SET = None
+        self.addCleanup(setattr, lookup, "_SNAPSHOT_CITY_SET", None)
+
+    @staticmethod
+    def _agartala_df():
+        df = _snapshot_df()
+        df["City"] = "Agartala"  # not in CITY_COORDS, but present in the snapshot
+        return df
+
+    def test_snapshot_only_city_within_week(self):
+        with mock.patch.object(lookup.live_mod, "load_snapshot", return_value=self._agartala_df()), \
+             mock.patch.object(lookup, "_level1_predict", return_value="Satisfactory"):
+            result = lookup.build_lookup("Agartala", "2026-01-01")
+        self.assertEqual(result["source"], "cpcb_snapshot")
+        self.assertEqual(result["category"], "Satisfactory")
+        self.assertEqual(result["city"], "Agartala")
+        self.assertIsNone(result["weather"])  # no coordinates -> no weather fetch
+
+    def test_snapshot_only_city_outside_week_gives_clear_error(self):
+        with mock.patch.object(lookup.live_mod, "load_snapshot", return_value=self._agartala_df()), \
+             mock.patch.object(lookup, "_from_openaq", side_effect=AssertionError("must not call OpenAQ")), \
+             mock.patch.object(lookup, "_from_cams", side_effect=AssertionError("must not call CAMS")):
+            with self.assertRaises(LookupError) as ctx:
+                lookup.build_lookup("Agartala", "2026-06-01")
+        self.assertIn("No snapshot data for Agartala", str(ctx.exception))
+        self.assertIn("2025-12-25..2026-01-01", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
