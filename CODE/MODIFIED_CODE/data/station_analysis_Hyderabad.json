@@ -1,0 +1,49 @@
+{
+  "city": "Hyderabad",
+  "locations": 10,
+  "hours": 287,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 407,
+      "location_name": "Zoo Park, Hyderabad - TSPCB",
+      "mean_aqi": 87.0,
+      "hours": 282,
+      "mean_pm25": 45.8
+    },
+    {
+      "location_id": 344103,
+      "location_name": "ECIL Kapra, Hyderabad - TSPCB",
+      "mean_aqi": 77.8,
+      "hours": 271,
+      "mean_pm25": 36.6
+    },
+    {
+      "location_id": 5647,
+      "location_name": "Sanathnagar, Hyderabad - TSPCB",
+      "mean_aqi": 63.8,
+      "hours": 278,
+      "mean_pm25": 33.3
+    },
+    {
+      "location_id": 344140,
+      "location_name": "Somajiguda, Hyderabad - TSPCB",
+      "mean_aqi": 65.8,
+      "hours": 272,
+      "mean_pm25": 33.1
+    },
+    {
+      "location_id": 5599,
+      "location_name": "Bollaram Industrial Area, Hyderabad - TSPCB",
+      "mean_aqi": 77.9,
+      "hours": 171,
+      "mean_pm25": 31.4
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 18.8,
+  "mean_within_city_hourly_iqr_aqi": 21.0,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

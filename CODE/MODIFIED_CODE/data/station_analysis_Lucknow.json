@@ -1,0 +1,49 @@
+{
+  "city": "Lucknow",
+  "locations": 6,
+  "hours": 285,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 3409318,
+      "location_name": "Central School, Lucknow - CPCB",
+      "mean_aqi": 215.5,
+      "hours": 278,
+      "mean_pm25": 99.3
+    },
+    {
+      "location_id": 5659,
+      "location_name": "Lalbagh, Lucknow - CPCB",
+      "mean_aqi": 227.0,
+      "hours": 230,
+      "mean_pm25": 96.5
+    },
+    {
+      "location_id": 2456,
+      "location_name": "Talkatora District Industries Center, Lucknow - CPCB",
+      "mean_aqi": 189.7,
+      "hours": 284,
+      "mean_pm25": 87.4
+    },
+    {
+      "location_id": 7140,
+      "location_name": "Gomti Nagar, Lucknow - UPPCB",
+      "mean_aqi": 119.7,
+      "hours": 269,
+      "mean_pm25": 61.0
+    },
+    {
+      "location_id": 227386,
+      "location_name": "B R Ambedkar University, Lucknow - UPPCB",
+      "mean_aqi": 106.1,
+      "hours": 270,
+      "mean_pm25": 51.8
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 80.8,
+  "mean_within_city_hourly_iqr_aqi": 91.0,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

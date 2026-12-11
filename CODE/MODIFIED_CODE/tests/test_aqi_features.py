@@ -128,6 +128,21 @@ class TestStationAggregate(unittest.TestCase):
         self.assertEqual(analysis["locations"], 4)
         self.assertEqual(analysis["top_stations_by_pm25"][0]["location_name"], "D")  # mean PM2.5 (120+60)/2=90 highest
 
+    def test_ranking_requires_24h_when_available(self):
+        # Level 3.30: a 1-hour station with an extreme mean must not top the ranking
+        # when a >=24h station exists (seen live in Chennai's first all-city ingest).
+        rows = []
+        for h in range(24):
+            rows.append({"Timestamp": pd.Timestamp("2026-12-01") + pd.Timedelta(hours=h),
+                         "city": "Delhi", "location_id": "F", "location_name": "F",
+                         "parameter": "PM2.5", "value_ugm3": 10.0})
+        rows.append({"Timestamp": pd.Timestamp("2026-12-01"), "city": "Delhi", "location_id": "E",
+                     "location_name": "E", "parameter": "PM2.5", "value_ugm3": 500.0})
+        hourly = aggregate_station_hourly(pd.DataFrame(rows))
+        analysis = analyse_station_hourly(hourly, "Delhi")
+        top = analysis["top_stations_by_pm25"]
+        self.assertEqual([r["location_name"] for r in top], ["F"])
+
 
 if __name__ == "__main__":
     unittest.main()

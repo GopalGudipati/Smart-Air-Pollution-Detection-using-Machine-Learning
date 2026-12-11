@@ -16,10 +16,12 @@ prospective accuracy AND macro-F1 both beat the shipped model by >= 0.02; else k
 the shipped model. Caveats: Delhi only; station-days within a date are correlated
 (effective n < rows); one winter fortnight; 6 of 12 pollutants measured.
 
-    python -m forecasting.level1_prospective_evaluation
-Writes models/level1_prospective_evaluation.json and prints the verdict.
+    python -m forecasting.level1_prospective_evaluation              # Delhi segment (Level 3.28)
+    python -m forecasting.level1_prospective_evaluation --multicity  # all station files pooled (Level 3.30)
+Writes models/level1_prospective_evaluation.json (+ *_multicity_ variant) and prints the verdict.
 """
 import json
+import sys
 from pathlib import Path
 
 import joblib
@@ -66,7 +68,13 @@ def station_day_frame(long_df):
     for col in POLLUTANT_PARAMS:
         if col not in daily.columns:
             daily[col] = np.nan
-    daily["City"] = "Delhi"
+    # City per row: from the file's own `city` column when present (multi-city files,
+    # Level 3.30); the Delhi-only station file predates it in some synthetic frames,
+    # so fall back to Delhi (the only city that file can contain).
+    if "city" in df.columns:
+        daily["City"] = daily["location_id"].map(df.groupby("location_id")["city"].first())
+    else:
+        daily["City"] = "Delhi"
     daily["month"] = daily["date"].dt.month
     try:
         daily["dayofweek"] = daily["date"].dt.day_of_week
@@ -94,8 +102,12 @@ def score_predictions(y_true, y_pred):
     }
 
 
-def main():
-    daily = station_day_frame(pd.read_csv(STATION_FILE))
+DECISION_RULE = (f"Deploy candidate only if prospective accuracy AND macro-F1 both beat "
+                 f"shipped by >= {DEPLOY_MARGIN} (fixed before seeing results).")
+
+
+def _score_both_models(daily):
+    """Score shipped + candidate on a station-day frame; returns (results, agreement, verdict)."""
     y = daily["TARGET"].astype(int)
     results, preds = {}, {}
     for name, path in (("shipped", SHIPPED), ("extended_candidate", CANDIDATE)):
@@ -110,19 +122,29 @@ def main():
               and results["extended_candidate"]["f1_macro"] >= results["shipped"]["f1_macro"] + DEPLOY_MARGIN)
     verdict = "deploy_extended_candidate" if deploy else "keep_shipped_model"
     print(f"Agreement shipped vs candidate: {agreement:.3f} | verdict: {verdict}")
+    return results, agreement, verdict
+
+
+def _segment_block(daily, source):
+    return {
+        "source": source,
+        "dates": [str(daily["date"].min().date()), str(daily["date"].max().date())],
+        "locations": int(daily["location_id"].nunique()),
+        "station_day_rows": int(len(daily)),
+        "measured_parameters": [c for c in POLLUTANT_PARAMS if not daily[c].isna().all()],
+        "unmeasured_parameters_imputed_nan": [c for c in POLLUTANT_PARAMS if daily[c].isna().all()],
+    }
+
+
+def main():
+    daily = station_day_frame(pd.read_csv(STATION_FILE))
+    results, agreement, verdict = _score_both_models(daily)
     payload = {
-        "segment": {
-            "source": "OpenAQ per-location hourly pollutants (Delhi, station_hourly_Delhi.csv.gz)",
-            "dates": [str(daily["date"].min().date()), str(daily["date"].max().date())],
-            "locations": int(daily["location_id"].nunique()),
-            "station_day_rows": int(len(daily)),
-            "measured_parameters": [c for c in POLLUTANT_PARAMS if not daily[c].isna().all()],
-            "unmeasured_parameters_imputed_nan": [c for c in POLLUTANT_PARAMS if daily[c].isna().all()],
-        },
+        "segment": _segment_block(
+            daily, "OpenAQ per-location hourly pollutants (Delhi, station_hourly_Delhi.csv.gz)"),
         "models": results,
         "agreement_rate": agreement,
-        "decision_rule": (f"Deploy candidate only if prospective accuracy AND macro-F1 both beat "
-                          f"shipped by >= {DEPLOY_MARGIN} (fixed before seeing results)."),
+        "decision_rule": DECISION_RULE,
         "verdict": verdict,
         "caveats": ("Delhi only; station-days within a date are correlated (effective n < rows); "
                     "one winter fortnight; 6 of 12 pollutants measured (rest median-imputed by each "
@@ -132,5 +154,38 @@ def main():
     print(f"Wrote {OUT_JSON}")
 
 
+def main_multicity():
+    """Level 3.30: same prospective comparison pooled over all station_hourly_{city} files.
+
+    The Delhi-only result (Level 3.28) remains the historical record; this run is the larger
+    confirmatory segment (all available cities, same pre-registered DECISION_RULE).
+    """
+    paths = sorted((BASE / "data").glob("station_hourly_*.csv.gz"))
+    if not paths:
+        raise SystemExit("No station_hourly_*.csv.gz files found under data/.")
+    long_df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
+    daily = station_day_frame(long_df)
+    results, agreement, verdict = _score_both_models(daily)
+    cities = ", ".join(p.stem.removeprefix("station_hourly_") for p in paths)
+    out_json = BASE / "models" / "level1_prospective_multicity_evaluation.json"
+    payload = {
+        "segment": {**_segment_block(daily, f"OpenAQ per-location hourly pollutants, {len(paths)} city files ({cities})"),
+                    "cities": sorted(daily["City"].dropna().unique().tolist()),
+                    "station_day_rows_per_city": {str(k): int(v)
+                                                  for k, v in daily.groupby("City").size().items()}},
+        "models": results,
+        "agreement_rate": agreement,
+        "decision_rule": DECISION_RULE,
+        "verdict": verdict,
+        "caveats": ("All available cities pooled; station-days within a city-date are correlated "
+                    "(effective n < rows); one winter fortnight (Nov-Dec 2026); 6 of 12 pollutants "
+                    "measured (rest median-imputed by each pipeline identically); CO unit inferred "
+                    "by magnitude with ug->mg guard. Confirmatory follow-up to the Delhi-only "
+                    "Level-3.28 evaluation under the same pre-registered rule."),
+    }
+    out_json.write_text(json.dumps(payload, indent=2))
+    print(f"Wrote {out_json}")
+
+
 if __name__ == "__main__":
-    main()
+    main_multicity() if "--multicity" in sys.argv else main()

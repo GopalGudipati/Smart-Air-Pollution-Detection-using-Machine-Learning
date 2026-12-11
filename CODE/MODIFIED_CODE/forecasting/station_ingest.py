@@ -58,8 +58,13 @@ def analyse_station_hourly(station_hourly, city):
     per_station = (station_hourly.groupby(["location_id", "location_name"], as_index=False)
                    .agg(mean_aqi=("AQI", "mean"), hours=("AQI", "size"),
                         **({"mean_pm25": ("PM2.5", "mean")} if "PM2.5" in station_hourly.columns else {})))
-    per_station = per_station.sort_values("mean_pm25" if "mean_pm25" in per_station else "mean_aqi",
-                                          ascending=False)
+    # Rank only stations with >=24h of data when any qualify (a 1-hour station must not
+    # top the list on a single reading -- seen in Chennai, Level 3.30); fall back to all.
+    ranked = per_station[per_station["hours"] >= 24]
+    if ranked.empty:
+        ranked = per_station
+    ranked = ranked.sort_values("mean_pm25" if "mean_pm25" in ranked else "mean_aqi",
+                                ascending=False)
     def _clean(df):
         return [{k: (round(float(v), 1) if isinstance(v, float) else v) for k, v in row.items()}
                 for row in df.to_dict("records")]
@@ -71,7 +76,7 @@ def analyse_station_hourly(station_hourly, city):
         "locations": int(station_hourly["location_name"].nunique()),
         "hours": int(station_hourly["Timestamp"].nunique()),
         "range": [str(station_hourly["Timestamp"].min()), str(station_hourly["Timestamp"].max())],
-        "top_stations_by_pm25": _clean(per_station.head(5)),
+        "top_stations_by_pm25": _clean(ranked.head(5)),
         "median_within_city_hourly_iqr_aqi": round(float(hourly_spread.median()), 1),
         "mean_within_city_hourly_iqr_aqi": round(float(hourly_spread.mean()), 1),
         "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster.",

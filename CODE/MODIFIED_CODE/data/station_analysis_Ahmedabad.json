@@ -1,0 +1,49 @@
+{
+  "city": "Ahmedabad",
+  "locations": 12,
+  "hours": 335,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 11:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 6942,
+      "location_name": "Phase-4 GIDC, Vatva - GPCB",
+      "mean_aqi": 149.3,
+      "hours": 284,
+      "mean_pm25": 69.8
+    },
+    {
+      "location_id": 5631,
+      "location_name": "Maninagar, Ahmedabad - GPCB",
+      "mean_aqi": 134.3,
+      "hours": 277,
+      "mean_pm25": 66.7
+    },
+    {
+      "location_id": 227534,
+      "location_name": "Gyaspur, Ahmedabad - IITM",
+      "mean_aqi": 159.5,
+      "hours": 274,
+      "mean_pm25": 66.1
+    },
+    {
+      "location_id": 228297,
+      "location_name": "SVPI Airport Hansol, Ahmedabad - IITM",
+      "mean_aqi": 171.2,
+      "hours": 285,
+      "mean_pm25": 64.8
+    },
+    {
+      "location_id": 5057509,
+      "location_name": "IIMA Ventures",
+      "mean_aqi": 116.9,
+      "hours": 335,
+      "mean_pm25": 62.4
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 31.8,
+  "mean_within_city_hourly_iqr_aqi": 38.4,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

@@ -42,6 +42,16 @@ class TestStationDayFrame(unittest.TestCase):
         # Unmeasured pollutants are present as NaN (pipeline imputes them downstream).
         self.assertTrue(daily["Benzene"].isna().all())
 
+    def test_city_column_used_when_present(self):
+        # Level 3.30: multi-city files carry a `city` column; City must follow it per row.
+        rows = _long_rows(1, "2026-11-27", "PM2.5", [45.0] * 24)
+        rows += _long_rows(2, "2026-11-27", "PM2.5", [45.0] * 24)
+        df = pd.DataFrame(rows)
+        df["city"] = df["location_id"].map({1: "Mumbai", 2: "Pune"})
+        daily = station_day_frame(df)
+        self.assertEqual(len(daily), 2)
+        self.assertEqual(set(daily["City"]), {"Mumbai", "Pune"})
+
     def test_co_ug_guard(self):
         # A file whose CO arrives in ug/m3 (2000) must be converted to mg/m3 (2.0) for NAQI.
         rows = _long_rows(99, "2026-11-28", "PM2.5", [45.0] * 24)

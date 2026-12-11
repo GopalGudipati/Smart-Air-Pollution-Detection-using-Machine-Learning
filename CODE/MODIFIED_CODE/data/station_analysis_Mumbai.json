@@ -1,0 +1,49 @@
+{
+  "city": "Mumbai",
+  "locations": 30,
+  "hours": 325,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 8039,
+      "location_name": "Mumbai",
+      "mean_aqi": 203.9,
+      "hours": 274,
+      "mean_pm25": 93.8
+    },
+    {
+      "location_id": 3409328,
+      "location_name": "Bandra Kurla Complex, Mumbai - IITM",
+      "mean_aqi": 205.9,
+      "hours": 233,
+      "mean_pm25": 92.2
+    },
+    {
+      "location_id": 3409486,
+      "location_name": "Kherwadi_Bandra East, Mumbai - MPCB",
+      "mean_aqi": 162.7,
+      "hours": 275,
+      "mean_pm25": 77.0
+    },
+    {
+      "location_id": 11611,
+      "location_name": "Malad West, Mumbai - IITM",
+      "mean_aqi": 156.6,
+      "hours": 257,
+      "mean_pm25": 75.0
+    },
+    {
+      "location_id": 3409477,
+      "location_name": "Kopripada-Vashi, Navi Mumbai - MPCB",
+      "mean_aqi": 149.4,
+      "hours": 274,
+      "mean_pm25": 71.6
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 44.2,
+  "mean_within_city_hourly_iqr_aqi": 49.6,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

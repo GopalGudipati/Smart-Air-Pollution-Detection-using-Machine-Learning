@@ -1,0 +1,49 @@
+{
+  "city": "Bengaluru",
+  "locations": 11,
+  "hours": 335,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 11:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 6983,
+      "location_name": "Hombegowda Nagar, Bengaluru - KSPCB",
+      "mean_aqi": 124.8,
+      "hours": 28,
+      "mean_pm25": 61.5
+    },
+    {
+      "location_id": 6206921,
+      "location_name": "Koramangala",
+      "mean_aqi": 102.5,
+      "hours": 335,
+      "mean_pm25": 53.4
+    },
+    {
+      "location_id": 6973,
+      "location_name": "Jayanagar 5th Block, Bengaluru - KSPCB",
+      "mean_aqi": 106.2,
+      "hours": 258,
+      "mean_pm25": 51.2
+    },
+    {
+      "location_id": 6975,
+      "location_name": "Silk Board, Bengaluru - KSPCB",
+      "mean_aqi": 105.4,
+      "hours": 259,
+      "mean_pm25": 42.3
+    },
+    {
+      "location_id": 3409385,
+      "location_name": "RVCE-Mailasandra, Bengaluru - KSPCB",
+      "mean_aqi": 109.7,
+      "hours": 117,
+      "mean_pm25": 40.8
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 28.0,
+  "mean_within_city_hourly_iqr_aqi": 32.8,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

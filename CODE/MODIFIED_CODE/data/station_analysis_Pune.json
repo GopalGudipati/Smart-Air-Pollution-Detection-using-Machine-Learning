@@ -1,0 +1,49 @@
+{
+  "city": "Pune",
+  "locations": 14,
+  "hours": 280,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 3409523,
+      "location_name": "Bhumkar Nagar, Pune - IITM",
+      "mean_aqi": 250.4,
+      "hours": 271,
+      "mean_pm25": 106.7
+    },
+    {
+      "location_id": 3409331,
+      "location_name": "Bhosari, Pune - IITM",
+      "mean_aqi": 234.1,
+      "hours": 268,
+      "mean_pm25": 106.1
+    },
+    {
+      "location_id": 60658,
+      "location_name": "Hadapsar, Pune - IITM",
+      "mean_aqi": 217.3,
+      "hours": 265,
+      "mean_pm25": 97.8
+    },
+    {
+      "location_id": 11613,
+      "location_name": "Revenue Colony-Shivajinagar, Pune - IITM",
+      "mean_aqi": 193.9,
+      "hours": 276,
+      "mean_pm25": 85.7
+    },
+    {
+      "location_id": 3409435,
+      "location_name": "Gavalinagar, Pimpri Chinchwad - MPCB",
+      "mean_aqi": 188.2,
+      "hours": 267,
+      "mean_pm25": 81.2
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 65.0,
+  "mean_within_city_hourly_iqr_aqi": 74.2,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

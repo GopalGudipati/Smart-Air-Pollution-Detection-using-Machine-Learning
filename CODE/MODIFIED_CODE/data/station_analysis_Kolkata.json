@@ -1,0 +1,49 @@
+{
+  "city": "Kolkata",
+  "locations": 13,
+  "hours": 287,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 10844,
+      "location_name": "Ghusuri, Howrah - WBPCB",
+      "mean_aqi": 230.7,
+      "hours": 261,
+      "mean_pm25": 114.4
+    },
+    {
+      "location_id": 6946,
+      "location_name": "Belur Math, Howrah - WBPCB",
+      "mean_aqi": 184.4,
+      "hours": 266,
+      "mean_pm25": 84.9
+    },
+    {
+      "location_id": 6981,
+      "location_name": "Fort William, Kolkata - WBPCB",
+      "mean_aqi": 145.5,
+      "hours": 186,
+      "mean_pm25": 71.3
+    },
+    {
+      "location_id": 10633,
+      "location_name": "Victoria, Kolkata - WBPCB",
+      "mean_aqi": 140.7,
+      "hours": 281,
+      "mean_pm25": 69.2
+    },
+    {
+      "location_id": 3409530,
+      "location_name": "Dasnagar, Howrah - WBPCB",
+      "mean_aqi": 143.4,
+      "hours": 276,
+      "mean_pm25": 66.5
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 39.4,
+  "mean_within_city_hourly_iqr_aqi": 46.1,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

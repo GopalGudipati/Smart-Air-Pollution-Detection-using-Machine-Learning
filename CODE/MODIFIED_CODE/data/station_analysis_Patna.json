@@ -1,0 +1,49 @@
+{
+  "city": "Patna",
+  "locations": 7,
+  "hours": 284,
+  "range": [
+    "2026-11-27 13:00:00",
+    "2026-12-11 10:00:00"
+  ],
+  "top_stations_by_pm25": [
+    {
+      "location_id": 5652,
+      "location_name": "IGSC Planetarium Complex, Patna - BSPCB",
+      "mean_aqi": 198.9,
+      "hours": 211,
+      "mean_pm25": 101.7
+    },
+    {
+      "location_id": 10645,
+      "location_name": "Industrial Area, Hajipur - BSPCB",
+      "mean_aqi": 173.6,
+      "hours": 275,
+      "mean_pm25": 81.2
+    },
+    {
+      "location_id": 10697,
+      "location_name": "Samanpura, Patna - BSPCB",
+      "mean_aqi": 135.2,
+      "hours": 247,
+      "mean_pm25": 67.3
+    },
+    {
+      "location_id": 10670,
+      "location_name": "Muradpur, Patna - BSPCB",
+      "mean_aqi": 151.6,
+      "hours": 284,
+      "mean_pm25": 66.2
+    },
+    {
+      "location_id": 7495,
+      "location_name": "DRM Office Danapur, Patna - BSPCB",
+      "mean_aqi": 155.0,
+      "hours": 270,
+      "mean_pm25": 61.6
+    }
+  ],
+  "median_within_city_hourly_iqr_aqi": 48.8,
+  "mean_within_city_hourly_iqr_aqi": 56.2,
+  "note": "Descriptive only (14-day window): station rankings/spread, not a trained station-level forecaster."
+}

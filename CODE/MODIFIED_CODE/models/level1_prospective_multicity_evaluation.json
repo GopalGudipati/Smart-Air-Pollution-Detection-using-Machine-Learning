@@ -1,0 +1,99 @@
+{
+  "segment": {
+    "source": "OpenAQ per-location hourly pollutants, 10 city files (Ahmedabad.csv, Bengaluru.csv, Chennai.csv, Delhi.csv, Hyderabad.csv, Kolkata.csv, Lucknow.csv, Mumbai.csv, Patna.csv, Pune.csv)",
+    "dates": [
+      "2026-11-27",
+      "2026-12-11"
+    ],
+    "locations": 141,
+    "station_day_rows": 1761,
+    "measured_parameters": [
+      "PM2.5",
+      "PM10",
+      "NO2",
+      "CO",
+      "SO2",
+      "O3"
+    ],
+    "unmeasured_parameters_imputed_nan": [
+      "NO",
+      "NOx",
+      "NH3",
+      "Benzene",
+      "Toluene",
+      "Xylene"
+    ],
+    "cities": [
+      "Ahmedabad",
+      "Bengaluru",
+      "Chennai",
+      "Delhi",
+      "Hyderabad",
+      "Kolkata",
+      "Lucknow",
+      "Mumbai",
+      "Patna",
+      "Pune"
+    ],
+    "station_day_rows_per_city": {
+      "Ahmedabad": 158,
+      "Bengaluru": 102,
+      "Chennai": 95,
+      "Delhi": 394,
+      "Hyderabad": 124,
+      "Kolkata": 164,
+      "Lucknow": 77,
+      "Mumbai": 378,
+      "Patna": 89,
+      "Pune": 180
+    }
+  },
+  "models": {
+    "shipped": {
+      "accuracy": 0.720045428733674,
+      "f1_macro": 0.5951427242585449,
+      "majority_baseline_accuracy": 0.4832481544576945,
+      "per_class_f1": {
+        "Good": 0.8333333333333334,
+        "Satisfactory": 0.8766467065868263,
+        "Moderate": 0.8041714947856315,
+        "Poor": 0.411214953271028,
+        "Very Poor": 0.4169184290030212,
+        "Severe": 0.22857142857142856
+      },
+      "per_class_support": {
+        "Good": 33.0,
+        "Satisfactory": 450.0,
+        "Moderate": 851.0,
+        "Poor": 189.0,
+        "Very Poor": 208.0,
+        "Severe": 30.0
+      }
+    },
+    "extended_candidate": {
+      "accuracy": 0.6831345826235093,
+      "f1_macro": 0.5410306034026765,
+      "majority_baseline_accuracy": 0.4832481544576945,
+      "per_class_f1": {
+        "Good": 0.8135593220338984,
+        "Satisfactory": 0.8930669800235017,
+        "Moderate": 0.775660725261217,
+        "Poor": 0.41642228739002934,
+        "Very Poor": 0.17100371747211895,
+        "Severe": 0.17647058823529413
+      },
+      "per_class_support": {
+        "Good": 33.0,
+        "Satisfactory": 450.0,
+        "Moderate": 851.0,
+        "Poor": 189.0,
+        "Very Poor": 208.0,
+        "Severe": 30.0
+      }
+    }
+  },
+  "agreement_rate": 0.8756388415672913,
+  "decision_rule": "Deploy candidate only if prospective accuracy AND macro-F1 both beat shipped by >= 0.02 (fixed before seeing results).",
+  "verdict": "keep_shipped_model",
+  "caveats": "All available cities pooled; station-days within a city-date are correlated (effective n < rows); one winter fortnight (Nov-Dec 2026); 6 of 12 pollutants measured (rest median-imputed by each pipeline identically); CO unit inferred by magnitude with ug->mg guard. Confirmatory follow-up to the Delhi-only Level-3.28 evaluation under the same pre-registered rule."
+}
