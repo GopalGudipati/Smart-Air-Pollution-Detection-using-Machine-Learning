@@ -119,6 +119,9 @@ What was fixed vs. the original TK123941 code:
   pages. (OpenAQ location pagination investigated for parallel fetch and
   deliberately left sequential: the 1.1s pacing lock serializes starts
   anyway and prefetching wastes quota slots on short totals.)
+- Level 3.78: subresource integrity (sha384, computed from the pinned CDN
+  bytes) + crossorigin=anonymous on all four unpkg Leaflet/MarkerCluster
+  assets loaded by /live.
 """
 import gzip
 import json
@@ -148,7 +151,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.77"
+LEVEL_VERSION = "3.78"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"

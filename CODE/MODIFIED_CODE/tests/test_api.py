@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.77")
+            self.assertEqual(body["level"], "3.78")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -509,6 +509,9 @@ class TestRouteSweep(unittest.TestCase):
         # theme-aware. CSP must allowlist the Esri tile host (and only it).
         live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
         self.assertIn("server.arcgisonline.com", live)
+        # Level 3.78: SRI on every CDN asset (2 css + 2 js), with crossorigin.
+        self.assertEqual(live.count('integrity="sha384-'), 4)
+        self.assertEqual(live.count('crossorigin="anonymous"'), 4)
         self.assertIn("World_Dark_Gray_Base", live)
         self.assertIn("World_Light_Gray_Base", live)
         self.assertIn("{z}/{y}/{x}", live)  # Esri order, not the usual {z}/{x}/{y}
@@ -528,7 +531,7 @@ class TestRouteSweep(unittest.TestCase):
         self.assertIn(f"favicon.svg?v={app_module.LEVEL_VERSION}".encode(), resp.data)
         live = (app_module.BASE_DIR / "templates" / "live.html").read_text(encoding="utf-8")
         self.assertIn('<link rel="preconnect" href="https://server.arcgisonline.com">', live)
-        self.assertIn('<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">', live)
+        self.assertIn('<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"', live)
         self.assertIn("addEventListener('DOMContentLoaded'", live)
 
     def test_live_map_clustering(self):
