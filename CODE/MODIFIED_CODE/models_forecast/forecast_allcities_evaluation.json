@@ -14,7 +14,7 @@
           "r2": 0.961659718508654
         }
       },
-      "ext_origins": 5280494,
+      "ext_origins": 5280495,
       "quantile_files": {
         "q10": "forecast_model_h1_q10_pooled_extended.joblib",
         "q90": "forecast_model_h1_q90_pooled_extended.joblib"
@@ -34,23 +34,23 @@
           "r2": 0.8088799789255305
         }
       },
-      "ext_origins": 5274983,
+      "ext_origins": 5275007,
       "quantile_files": {
         "q10": "forecast_model_h24_q10_pooled_extended.joblib",
         "q90": "forecast_model_h24_q90_pooled_extended.joblib"
       },
       "snapshot_week_origins": 1450,
       "snapshot_week_pooled_extended": {
+        "rmse": 42.872247333645156,
+        "r2": 0.8014466620825478
+      },
+      "snapshot_week_shipped_extended": {
         "rmse": 42.929453252810994,
         "r2": 0.8009164354265672
       },
-      "snapshot_week_shipped_extended": {
-        "rmse": 39.23104651841466,
-        "r2": 0.8337412617570867
-      },
       "snapshot_week_shipped_base": {
-        "rmse": 60.53280632458041,
-        "r2": 0.604172183826082
+        "rmse": 47.06328942300184,
+        "r2": 0.7607294488151669
       }
     },
     "72": {
@@ -67,7 +67,7 @@
           "r2": 0.723118605267092
         }
       },
-      "ext_origins": 5263855,
+      "ext_origins": 5263927,
       "quantile_files": {
         "q10": "forecast_model_h72_q10_pooled_extended.joblib",
         "q90": "forecast_model_h72_q90_pooled_extended.joblib"
@@ -87,7 +87,7 @@
           "r2": 0.6751901867595634
         }
       },
-      "ext_origins": 5242244,
+      "ext_origins": 5242412,
       "quantile_files": {
         "q10": "forecast_model_h168_q10_pooled_extended.joblib",
         "q90": "forecast_model_h168_q90_pooled_extended.joblib"
@@ -102,7 +102,7 @@
       "2023-12-31 23:00:00"
     ]
   },
-  "ext_grid_rows": 8170057,
+  "ext_grid_rows": 8187438,
   "snapshot_week": [
     "2025-12-25 05:00:00",
     "2026-01-01 05:00:00"

@@ -1,96 +1,36 @@
 {
-  "ingested_at": "2026-12-11T06:52:22.051066+00:00",
+  "ingested_at": "2026-12-14T04:47:15.408619+00:00",
   "source": "OpenAQ v3 hourly sensors (measured)",
   "per_city": {
     "Delhi": {
-      "rows": 335,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 10:00:00"
-      ],
-      "aqi_missing_pct": 0.0,
-      "last_aqi": 413.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Mumbai": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 2.7,
-      "last_aqi": 180.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Bengaluru": {
-      "rows": 335,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 10:00:00"
-      ],
-      "aqi_missing_pct": 0.0,
-      "last_aqi": 65.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Hyderabad": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 14.1,
-      "last_aqi": 74.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Chennai": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 12.6,
-      "last_aqi": 139.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Kolkata": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 14.1,
-      "last_aqi": 177.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Pune": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 16.2,
-      "last_aqi": 230.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Ahmedabad": {
-      "rows": 335,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 10:00:00"
-      ],
-      "aqi_missing_pct": 0.0,
-      "last_aqi": 234.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Lucknow": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 14.7,
-      "last_aqi": 132.0
+      "error": "HTTP Error 401: Unauthorized"
     },
     "Patna": {
-      "rows": 334,
-      "range": [
-        "2026-11-27 12:00:00",
-        "2026-12-11 09:00:00"
-      ],
-      "aqi_missing_pct": 15.0,
-      "last_aqi": 150.0
+      "error": "HTTP Error 401: Unauthorized"
     }
   }
 }
