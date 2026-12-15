@@ -1,152 +1,271 @@
-# Smart Air Pollution Detection using Machine Learning
+# Smart Air Pollution Detector
 
-Detection, forecasting, and live monitoring of air pollution (Indian cities) —
-built on the 2018 IJETT base paper *"Detection and Prediction of Air Pollution
-using Machine Learning Models"*, then corrected and extended through four levels.
+**Know your air — for any city, town or village on Earth, in seconds.**
 
-## Levels in this repo
+Check measured air pollution for a place and date, grade your own pollutant
+readings with AI, forecast the next week hour-by-hour, and watch live stations
+on a world map. Free to use, no sign-up, works on phone and desktop.
 
-| Level | What it does | Entry point |
+**Live app:** https://smart-air-pollution-detection.onrender.com
+
+---
+
+## Try it now (no installation)
+
+1. Open the [live app](https://smart-air-pollution-detection.onrender.com).
+2. On the home page pick **Delhi** and **2026-01-01**, then press
+   **Get Air Quality** — you'll see **428, Severe**, the pollutants behind it,
+   the weather that day, and what the AI model predicted.
+3. Or scroll to **"Anywhere in the world"**, type `London` (or any village
+   name, or coordinates like `51.5007,-0.1246`), and look.
+
+Nothing to install, nothing to pay. The first visit after a quiet period can
+take up to a minute while the free server wakes up — after that it's fast.
+
+## What you can do
+
+| Page | What it does | Good for |
 |---|---|---|
-| **1 — Detection (fixed)** | Predicts the official CPCB **NAQI category** (Good…Severe) from a row of pollutants. Fixes the original bugs: fabricated PM2.5 (`PM10*0.75−1.72`), target leakage, `dropna()` deleting 78.5% of rows, random time-series split, inverted prediction output. | `/prediction`, `CODE/MODIFIED_CODE/train.py` |
-| **2 — Hourly forecasting** | Direct multi-horizon AQI forecasting (+1h/+24h/+72h/+168h) on CPCB hourly AQI (city-median, 10 cities, 2017–2023) + Open-Meteo ERA5 weather. CatBoost best at every horizon: +24h RMSE **38.3**, R² 0.81 vs persistence 43.7. | `/forecast`, `forecasting/train_forecast.py`, `notebooks/02_forecasting.ipynb` |
-| **3 — Live dashboard** | Current weather + CAMS air-quality model forecast (labelled as model), Leaflet map, 7-day chart, and a CPCB **measured** station snapshot with per-city NAQI. | `/live`, `forecasting/live.py` |
-| **3.5 — Live forecast origins** | Runs the Level-2 model from fresh origins: CPCB measured snapshot (Jan 2026) or experimental live CAMS (today), with a quantified CAMS-vs-CPCB validation (corr ≈ 0.25 — live mode is labelled experimental). Hourly ingestion job included. | `/forecast` Data mode, `forecasting/ingest_hourly.py` |
-| **3.6 — Extended retrain + OpenAQ** | Future-holdout evaluation on the Jan-2026 week (persistence beats the shipped model there — regime shift), extended retrained model, and OpenAQ v3 client for truly live ground stations (free key via `.env`, mock-tested). | `forecasting/retrain_extended.py`, `forecasting/openaq.py`, `tests/` |
-| **3.7 — All-horizon extended + Docker** | Extended retrains for all horizons with snapshot + OpenAQ-segment holdouts, OpenAQ accumulation ingestion (rate-limit-paced), 15 unit tests, verified Docker image. | `forecasting/ingest_openaq.py`, `Dockerfile`, `tests/` |
-| **3.8 — Full accumulation + production** | 10-city OpenAQ segment ingested and retrained on; pooled holdouts (persistence wins ≥+24h); Gunicorn production Docker (verified); GitHub Actions CI. | `README_LEVEL38.md`, `.github/workflows/`, `notebooks/07_*.ipynb` |
-| **3.9 — Blended forecasts** | α·ML + (1−α)·persistence evaluated across three segments/horizons: past-tuned α=0.9 fails to transfer, equal blend α=0.5 is robust — now wired into `/forecast`. | `forecasting/blend_evaluation.py`, `forecasting/blend.py`, `notebooks/08_*.ipynb` |
-| **3.10 — Chart + automation + CI verified** | `/forecast` chart with prediction marker; weekly update script (ingest→retrain→blend re-eval→test→push); GitHub Actions runs verified green. | `scripts/weekly_update.ps1`, `notebooks/09_*.ipynb` |
-| **3.11 — Multi-city + personalised advisories** | Ranked all-city blended forecasts on `/forecast`, health-profile advisories (asthma/heart/elderly/children), worst-case α analysis confirming 0.5. | `forecasting/multi_city.py`, `notebooks/10_*.ipynb` |
-| **3.12 — Prediction intervals + CSV export** | CatBoost q10/q90 intervals for +24h (76–80% coverage on future segments; endpoint-blending shown to destroy coverage), shown in dataset mode; CSV export of forecasts. | `forecasting/quantile_evaluation.py`, `notebooks/11_*.ipynb` |
-| **3.13 — Submission docs refreshed** | Updated documentation, PPT (16 slides) and abstract generated programmatically from the metrics artifacts; originals preserved. | `scripts/generate_submission_docs.py`, `DOCUMENTATION/Air-DOC_UPDATED.docx`, `PPT/Final PPT_UPDATED.pptx` |
-| **3.14 — Evaluation matrix completed** | Level-1 classifier on future Jan-2026 days (77.5% acc); +72h quantile intervals (69–77% coverage) in app. | `forecasting/level1_future_evaluation.py`, `notebooks/12_*.ipynb` |
-| **3.15 — Lint + visual QA** | Ruff enforced in CI (65 findings fixed); browser visual QA of all pages with contrast/nav/map-fit fixes. | `pyproject.toml`, `.github/workflows/tests.yml` (lint job) |
-| **3.16 — Disk cache + Lighthouse 100s** | Persistent OpenAQ disk cache (30-min TTL, survives restarts); Lighthouse Accessibility/Best-Practices/SEO all 1.00 on `/forecast`. | `forecasting/openaq.py`, `README_LEVEL316.md` |
-| **3.17 — Accumulation completed** | Weekly OpenAQ archives accumulate into retrains; extended quantiles (+24h/+72h) deployed with honest coverage notes; Level-1 extended candidate evaluated (not yet deployed). | `forecasting/ingest_openaq.py`, `notebooks/13_*.ipynb` |
-| **3.18 — Intervals for all horizons + docs regenerated** | Quantile intervals at +1h/+168h too (coverage 69–82% by horizon/segment); submission docs regenerated from final artifacts. Tagged **v1.1.0**. | `forecasting/quantile_evaluation.py`, `scripts/generate_submission_docs.py` |
-| **3.19 — Station-level analysis** | Per-location OpenAQ series preserved (Delhi: 30 stations, median within-city hourly IQR 78 AQI) with a `/live` station-extremes card; docs regenerated again. | `forecasting/station_ingest.py`, `README_LEVEL319.md` |
-| **3.20 — UI polish** | Shared `modern-ui.css` for legacy pages (contrast, solid inputs), `lang`/aria-labels (Lighthouse `/prediction` 0.79→1.00 accessibility), consistent navs everywhere, view-header visibility fix. Tagged **v1.3.0**. | `static/css/modern-ui.css`, `README_LEVEL320.md` |
-| **3.21 — Location+date lookup** | Homepage/`/lookup` asks only city + date; system fetches CPCB snapshot/OpenAQ/CAMS itself (labelled) and reports NAQI, pollutants, weather, ML prediction. Tagged **v1.4.0**. | `forecasting/lookup.py`, `templates/lookup.html` |
-| **3.22 — Deployed on Render + 512MB hardening** | Live at smart-air-pollution-detection.onrender.com; bounded model cache + float32 dataset loads fix free-tier OOM/502s. | `README_LEVEL322.md`, `render.yaml`, `DEPLOY.md` |
-| **3.23 — JSON API + production hardening** | `/healthz` lightweight probe (Render/Fly health checks), `/api/v1/lookup` + `/api/v1/predict` + `/api/v1/cities` JSON twins of the HTML flows, security headers/CSP, cached Level-1 pipeline, secure-by-default debug. | `app.py`, `tests/test_api.py`, `notebooks/14_json_api.ipynb`, `README_LEVEL323.md` |
-| **3.24 — Forecast JSON API** | Forecast computation extracted to shared `_run_forecast()`; `GET /api/v1/forecast` JSON twin of `/forecast` (HTML chart/multi-city/CSV stay page-only). Verified identical numbers (dataset +24h 365.7, snapshot 409.0). | `app.py`, `tests/test_api.py`, `notebooks/15_forecast_api.ipynb`, `README_LEVEL324.md` |
-| **3.25 — Per-visitor session state** | Upload→preprocess→train flow isolated per visitor (server-side dicts keyed by signed cookie token, bounded to 8 sessions) instead of one global `STATE`; session-trained pipeline takes precedence on `/prediction`. | `app.py`, `tests/test_api.py`, `notebooks/16_session_isolation.ipynb`, `README_LEVEL325.md` |
-| **3.26 — Weekly refresh 2026-12-11** | `weekly_update.ps1` cycle: fresh OpenAQ segment (10 cities to Dec-11), extended models retrained all horizons (snapshot +24h now 404.4), blend re-evaluated (α=0.5 frozen stands); fixed broken ISO-week archive label (`2026-Www`). | `scripts/weekly_update.ps1`, `models_forecast/*_extended.joblib`, `README_LEVEL326.md` |
-| **3.27 — Submission docs regenerated** | Abstract/documentation/PPT regenerated from current metrics artifacts (57 tests, Dec-11 retrain numbers, Render/API/sessions/lookup covered; stale 3.19-era texts + one self-contradicting PPT bullet fixed). | `scripts/generate_submission_docs.py`, `DOCUMENTATION/Air-DOC_UPDATED.docx`, `PPT/Final PPT_UPDATED.pptx`, `README_LEVEL327.md` |
-| **3.28 — Level-1 prospective validation** | Extended candidate vs shipped model on a truly unseen segment (Delhi station-days, Nov–Dec 2026): candidate loses on both pre-registered metrics (acc 0.356 vs 0.464) → **not deployed**; shipped model kept. | `forecasting/level1_prospective_evaluation.py`, `models/level1_prospective_evaluation.json`, `notebooks/17_level1_prospective.ipynb`, `README_LEVEL328.md` |
-| **3.29 — Snapshot-mode intervals** | 80% prediction intervals now also shown for snapshot origins (all horizons, extended quantiles) with an explicit not-prospectively-validated coverage caveat; dataset mode unchanged (365.7 / [328.4, 439.1]). Docs regenerated to match. | `app.py`, `tests/test_api.py`, `notebooks/18_snapshot_intervals.ipynb`, `README_LEVEL329.md` |
-| **3.30 — All-city station data** | Station-level OpenAQ preserved for all 10 cities (142 locations; `/live` station cards everywhere; ≥24h ranking fix) + pooled multi-city prospective Level-1 check: candidate loses again (0.683/0.541 vs shipped 0.720/0.595, n=1,761) → shipped kept. | `forecasting/station_ingest.py`, `forecasting/level1_prospective_evaluation.py`, `data/station_*.json`, `notebooks/19_all_city_stations.ipynb`, `README_LEVEL330.md` |
-| **3.31 — OpenAQ-mode intervals** | 80% intervals now also for OpenAQ origins (all horizons, same caveat pattern); intervals cover all measured origins, live CAMS deliberately excluded; submission docs regenerated to 3.31. | `app.py`, `tests/test_api.py`, `notebooks/20_openaq_intervals.ipynb`, `README_LEVEL331.md` |
-| **3.32 — Docker build CI** | New GitHub Actions workflow builds the production image on every push/PR and smoke-tests `/healthz` + a real forecast call in-container (locally verified end-to-end: 365.7 in-container) so deploy breakage fails CI first. | `.github/workflows/docker.yml`, `README_LEVEL332.md` |
-| **3.33 — Station-history accumulation** | Every station ingest now archives the previous segment (`data/station_archive/`, seeded for all 10 cities) and `load_station_history()` serves deduped multi-segment history — the prerequisite for any future station-level forecaster (not trained yet, 14 days is too short). | `forecasting/station_ingest.py`, `data/station_archive/`, `notebooks/21_station_accumulation.ipynb`, `README_LEVEL333.md` |
-| **3.34 — Station refresh in weekly cycle** | `weekly_update.ps1` gains a per-city-tolerant station-ingest step (`-SkipStations` to bypass) so archived station history accumulates on every weekly run. Task-Scheduler auto-push deliberately not enabled without explicit instruction. | `scripts/weekly_update.ps1`, `README_LEVEL334.md` |
-| **3.35 — Weekly Task Scheduler enabled** | `\SmartAirPollutionWeekly` created + verified: Mondays 07:00 runs `weekly_update.ps1 -Push` (ingest incl. stations → retrain → blend re-eval → tests gate → commit/push). First run Mon 2026-12-14. | Task Scheduler (machine state), `README_LEVEL335.md` |
-| **3.36 — E2E upload-flow tests + pandas-3 date fix** | First end-to-end coverage of `/load→/preprocess→/model→/prediction` (with artifact backup/restore) caught a real bug: pandas-3 `dayfirst` inference corrupts ISO dates (swap + 60% NaT drops) — fixed with ISO8601-first parsing. 68 tests. | `ml_pipeline.py`, `tests/test_e2e_flow.py`, `README_LEVEL336.md` |
-| **3.37 — Dependency bounds + warning audit** | Tested-major upper bounds in requirements/Dockerfile/CI (the pandas-3 date bug entered via unbounded pins); full suite clean under Future/Deprecation-as-errors; Docker image rebuilt + smoked under the pins. | `requirements.txt`, `Dockerfile`, `.github/workflows/tests.yml`, `README_LEVEL337.md` |
-| **3.38 — Pre-flight verification** | Live probes before first automated weekly run: HTML snapshot-interval rendering works (now CI-asserted) and the weekly station loop tolerates a failing city (warns, continues, succeeds on the next). No behaviour change. | `tests/test_api.py`, `README_LEVEL338.md` |
-| **3.39 — Push-branch simulation: silent-failure fix** | Sandboxed the real weekly script end-to-end: caught `-Push` printing success after a failed push (no exit checks). Fixed with `$LASTEXITCODE` checks + `push origin HEAD`, proven by positive and negative sandbox runs. OpenAQ lookup fallback also verified live (source=openaq, 327). | `scripts/weekly_update.ps1`, `README_LEVEL339.md` |
-| **3.40 — Production sweep: 429 retry + Secure cookie** | Live sweep found Open-Meteo 429s on Render's shared IP failing live-mode/CAMS fetches: `_fetch_json` gains bounded 429/5xx retry (5 mocked tests); session cookie gains env-gated `Secure` (on in render.yaml). Lookup-OpenAQ, session isolation, Patna card all verified live. | `forecasting/live.py`, `app.py`, `render.yaml`, `README_LEVEL340.md` |
-| **3.41 — Production route sweep: orphans removed** | Full-route sweep on Render (all app routes 200, security headers confirmed present behind Cloudflare casing); deleted orphan FreeHTML5 demo templates (`about/services/contact.html`, no routes/links) + route-sweep tests lock it in. | `templates/`, `tests/test_api.py`, `README_LEVEL341.md` |
-| **3.42 — Scheduled-task hardening** | `\SmartAirPollutionWeekly` patched via task XML: `StartWhenAvailable` + `WakeToRun` + battery toggles off (verified unchanged schedule/next-run Mon 2026-12-14 07:00); `/live` OpenAQ measured-table branch verified live on Render. | Task Scheduler (machine state), `README_LEVEL342.md` |
-| **3.43 — Navigation integrity** | Dead legacy `index.html` nav links fixed on 4 pages (were 404s), friendly 404 handler (lookup page / JSON for `/api/*`), 204 favicon route; template href scan + 404 tests lock it in. | `templates/`, `app.py`, `tests/test_api.py`, `README_LEVEL343.md` |
-| **3.44 — Upload size cap** | 16 MB `MAX_CONTENT_LENGTH` + friendly 413 handler bounds upload memory on the 512 MB worker (largest legit dataset ~2.1 MB); multi-city forecast table rendering verified. | `app.py`, `tests/test_api.py`, `README_LEVEL344.md` |
-| **3.45 — Last-paths verification sweep** | Future-date CAMS lookup + past-date OpenAQ lookup verified locally; production HTML snapshot-interval, CSV export, and `/live?refresh=1` verified live. HTML OpenAQ mode degraded gracefully (shared-key 429 quota) — no code changes needed. | `README_LEVEL345.md` |
-| **3.46 — Repository hygiene audit** | Secrets scan over 345 tracked files: 0 hits (only `.env.example` tracked); repo ~101 MiB with largest file 17.9 MB; stale Docker example tags refreshed in DEPLOY.md + docs generator. | `DEPLOY.md`, `scripts/generate_submission_docs.py`, `README_LEVEL346.md` |
-| **3.47 — Lookup for every snapshot city** | Lookup now covers all **283 CPCB-snapshot cities** (measured week) with clear out-of-week errors; ML label suppressed for untrained cities; `/api/v1/cities` gains snapshot/lookup lists. Forecasting honestly stays at the 10 trained cities. | `forecasting/cities.py`, `forecasting/lookup.py`, `app.py`, `notebooks/22_lookup_all_cities.ipynb`, `README_LEVEL347.md` |
-| **3.48 — City-blind detection (every city)** | Retrained Level-1 without the City feature: **beats** the city-aware model on both time-split (F1 0.781 vs 0.772) and prospective multi-city (0.740 vs 0.721) → deployed as `model.joblib` (shipped backed up). Prediction form lists all 283 cities; identical output for any city input. | `forecasting/level1_cityblind_evaluation.py`, `models/model.joblib`, `templates/prediction.html`, `notebooks/23_cityblind_detection.ipynb`, `README_LEVEL348.md` |
-| **3.49 — All-cities forecast gate** | Audit: CPCB source has 248 cities (131 with ≥1,000 station-days); city-blind forecasters pass the pre-registered gate (RMSE ratios 0.997–1.038 vs city-aware) and Open-Meteo geocoding works for coords — expansion to all trained cities is justified (built in 3.50). | `forecasting/forecast_cityblind_evaluation.py`, `models_forecast/forecast_cityblind_evaluation.json`, `README_LEVEL349.md` |
-| **3.50 — Forecasting for every city with data** | Pooled city-blind forecasters trained on **130 cities** (weather-free after ERA5 429 pivot; subset ratios 1.008–1.041 vs shipped → deployed as canonical, shipped backed up). Dataset mode serves 130 cities from per-city tails; snapshot mode serves all **283** via snapshot-met weather; mode-aware validation. | `forecasting/train_forecast_allcities.py`, `data/cities_tail/`, `models_forecast/`, `notebooks/24_allcities_forecast.ipynb`, `README_LEVEL350.md` |
-| **3.51 — Weekly cycle retrains pooled models** | Caught by review: `weekly_update.ps1` still ran `retrain_extended`, which would have silently overwritten pooled canonicals with city-aware ones. Weekly step now runs `train_forecast_allcities --deploy` (backup-once semantics, unit-tested). | `forecasting/train_forecast_allcities.py`, `scripts/weekly_update.ps1`, `tests/test_pooled_deploy.py`, `README_LEVEL351.md` |
-| **3.52 — Pooled quantile calibration** | Trained pooled base quantiles and measured honest coverage (pooled holdout 78–81%, snapshot prospective 78–90% by horizon vs nominal 80%); app interval notes now quote pooled evidence instead of city-aware-era numbers. | `forecasting/quantile_pooled_evaluation.py`, `models_forecast/quantile_pooled_evaluation.json`, `app.py`, `notebooks/25_pooled_quantiles.ipynb`, `README_LEVEL352.md` |
-| **3.53 — Snapshot-week skill by city group** | Pooled-extended forecasts beat persistence in **every** group on snapshot origins (core-10 43.7<47.6, training-other 62.3<69.2, snapshot-only 59.4<65.9 RMSE; in-sample diagnostic, labelled as such) — all-cities serving is justified with eyes open. | `forecasting/evaluate_snapshot_skill.py`, `models_forecast/snapshot_skill_evaluation.json`, `notebooks/26_snapshot_skill.ipynb`, `README_LEVEL353.md` |
-| **3.54 — Entire UI rewritten** | All 9 pages rebuilt on a shared `base.html` + hand-rolled `app.css` design system (FreeHTML5/Bootstrap-3/jQuery chrome and `modern-ui.css` retired; SVG chart recoloured for light theme). Contracts preserved (92 tests incl. chrome scan); browser QA of every page with zero console errors. | `templates/base.html`, `templates/*.html`, `static/css/app.css`, `forecasting/live.py`, `README_LEVEL354.md` |
-| **3.55 — Dark mode** | Persisted toggle in the nav (OS `prefers-color-scheme` default, no-flash head init), full dark palette incl. AQI category colours, and SVG chart class overrides so charts stay legible in both themes. Browser-verified (toggle, persistence, chart) with zero console errors. | `templates/base.html`, `static/css/app.css`, `forecasting/live.py`, `README_LEVEL355.md` |
-| **3.56 — UI polish: home strip + severity meters** | Homepage hero gains highest/cleanest snapshot city chips (committed generated JSON), lookup/forecast result cards gain gradient AQI severity meters + category-accent borders, zebra tables. Browser-verified in dark mode. | `app.py`, `templates/index.html`, `static/css/app.css`, `forecasting/build_home_top.py`, `README_LEVEL356.md` |
-| **3.57 — Lighthouse accessibility fixes** | Re-audit of rewritten UI: button contrast vars (dark primary 4.10:1→5.93:1, hover 2.14:1→7.56:1), in-prose link underlines, theme-toggle accessible name contains visible label, enlarged Leaflet marker hit areas. Lighthouse 100/100/100 on home (light+dark) and 7 other pages; /live 97 (one overlapping dense-cluster marker pair). | `static/css/app.css`, `templates/base.html`, `README_LEVEL357.md` |
-| **3.58 — robots.txt + sitemap + favicon** | Crawler requests no longer 404: `/robots.txt` (API disallowed, absolute sitemap pointer), `/sitemap.xml` for the 9 public pages, hand-drawn SVG "AQI" favicon asset, theme-color metas. Lighthouse still 100/100/100. | `app.py`, `static/favicon.svg`, `templates/base.html`, `README_LEVEL358.md` |
-| **3.59 — Live-map tiles fixed** | OSM tile servers 403-blocked the dashboard map (CARTO free tiles now demand an API key); switched to key-free, theme-aware Esri Canvas basemaps (Light/Dark Gray, `{z}/{y}/{x}`), CSP hosts updated. Browser-verified in both themes, zero console errors. | `templates/live.html`, `app.py`, `README_LEVEL359.md` |
-| **3.60 — Cache-busting + deferred Leaflet** | Static assets carry `?v=<level>` (context processor) so the 12h static cache can't mask a deploy; Leaflet JS deferred with DOMContentLoaded init; preconnect to the Esri tile host. Browser-verified (10/10 tiles, zero console errors). | `app.py`, `templates/base.html`, `templates/live.html`, `README_LEVEL360.md` |
-| **3.61 — Map marker clustering** | Dense pins cluster into 44px theme-accented badges (plain-marker fallback if the plugin CDN fails) — fixes the last Lighthouse failure: /live goes 97→**100 accessibility**, so every page now scores 100/100/100. Pin hit-area CSS scoped to `img` markers. | `templates/live.html`, `static/css/app.css`, `README_LEVEL361.md` |
-| **3.62 — Gzip compression** | Stdlib-gzip `after_request` for ≥1 KB text-like bodies (home 18.5→4.7 KB, CSS 12.4→3.8 KB, cities JSON 8.2→1.9 KB), incl. passthrough static files; weak `-gzip` ETags + `Vary`. Pre-flight recheck: weekly task Ready (first run Mon 2026-12-14 07:00); Docker CI still unverifiable locally (no `gh`). | `app.py`, `README_LEVEL362.md` |
-| **3.63 — Security headers round 2** | Env-gated HSTS (`max-age=31536000; includeSubDomains`, same `FLASK_SECURE_COOKIES` gate as Secure cookies) and CSP Google-Fonts hosts removed (no template loads webfonts since 3.54). Measured cold `/live` 5.8s → flagged for parallel fetch next. | `app.py`, `README_LEVEL363.md` |
-| **3.64 — Parallel /live stages + OpenAQ cap** | Dashboard/all-cities/snapshot/OpenAQ now run concurrently (errors/messages unchanged; OpenAQ pacing lock keeps quota safe) and latest-table candidates capped 24→12 (each pays the 1.1s pacing slot; mock-counted). Cold total now bounded by slowest stage, not the sum. | `app.py`, `forecasting/openaq.py`, `README_LEVEL364.md` |
-| **3.65 — Legacy static bundle deleted** | Orphaned FreeHTML5 assets (sass/js/fonts/images/legacy css, 2.28 MB) removed after a zero-reference audit; `static/` now holds exactly the two files templates use (`app.css`, `favicon.svg`), guarded by a template-reference scan test. | `static/`, `tests/test_api.py`, `README_LEVEL365.md` |
-| **3.66 — Pipeline UI removed** | User-requested declutter: Upload/View/Preprocess/Model pages, nav entries, routes and per-visitor session/upload machinery deleted (Detect supersedes the step flow); Forecast Export CSV and Live Refresh buttons + handlers removed. Nav: Home/Lookup/Detect/Forecast/Live Dashboard + dark toggle. | `app.py`, `templates/`, `README_LEVEL366.md` |
-| **3.67 — Live basemap swap + reduced motion** | Toggling dark mode on /live now swaps the Esri basemap layer live (no reload); `prefers-reduced-motion` now also disables transitions/animations. Post-declutter Lighthouse re-audit: home/forecast/live all 100/100/100. | `templates/live.html`, `static/css/app.css`, `README_LEVEL367.md` |
-| **3.68 — Layout overhaul** | Fixed the worst layout defects: header toggle no longer wraps to a second row (nowrap header, scrollable links), shell widened 1040→1240px, form fields grow to fill rows, lookup/forecast result data in two-column `.split` rows, wider home cards (`.grid-cards`), taller map (440px). Browser-verified with computed positions. | `static/css/app.css`, `templates/lookup.html`, `templates/forecast.html`, `templates/index.html`, `README_LEVEL368.md` |
-| **3.69 — Mobile header + basis guard** | Theme toggle moved out of `<nav>` into the header row (≤980px: brand+toggle row, scrollable links row); `.field` flex-basis disabled in ≤720px column forms. Home trace audit: 0 long tasks (max 14.5ms) — no client perf fix needed. | `templates/base.html`, `static/css/app.css`, `README_LEVEL369.md` |
-| **3.70 — Print stylesheet** | `@media print`: chrome/forms/map hidden, light-on-white variables even from dark mode (incl. SVG chart classes), unbroken cards, expanded tables — lookup/forecast/detect results print as clean reports. Station audit: still 1 archive cycle/city (forecaster gated to ~8). | `static/css/app.css`, `README_LEVEL370.md` |
-| **3.71 — OpenAQ stale-while-revalidate** | Latest-table disk rows aged 30min–2h are served instantly while a single-flight background thread refetches (atomic disk write, process-cache pop); older/absent still sync-fetch. Live-measured: 78-min-old cache → first /live 4.6s cold, bg rewrite ~10s later, next load 0.036s. | `forecasting/openaq.py`, `README_LEVEL371.md` |
-| **3.72 — Detect numeric inputs + full re-audit** | Pollutant fields are now `type=number` (min 0, step any, decimal inputmode) instead of free text. Re-audit on current build: all 5 pages 100/100/100; /live trace 0 long tasks (max 42.7ms). | `templates/prediction.html`, `README_LEVEL372.md` |
-| **3.73 — Parallel weather+AQ fetch** | `fetch_city_live` now fetches Open-Meteo weather and CAMS air-quality concurrently (2-thread pool, weather error precedence unchanged) — last serial pair on the /live path. Process-cold /live measured 2.07s (vs 4.6s at 3.71, different cache states; directional). | `forecasting/live.py`, `README_LEVEL373.md` |
-| **3.74 — Parallel CAMS+weather in live frame** | `build_live_frame` (forecast live-mode origin) fetches CAMS and weather histories concurrently (CAMS error precedence unchanged) — same pattern as 3.73 for the forecast path. Live-mode POST measured cold 2.3s / cached 22ms. | `forecasting/live_forecast.py`, `README_LEVEL374.md` |
-| **3.75 — Lookup weather overlap** | `build_lookup` now fetches the day's weather concurrently with the snapshot→OpenAQ→CAMS source chain (submitted only when coords+past/today mean it will be used; error paths never wait). Live-checked: snapshot+weather 624ms, future-date CAMS-forecast correctly skips weather. | `forecasting/lookup.py`, `README_LEVEL375.md` |
-| **3.76 — Post-declutter sweep** | Ops files (weekly script, Docker, CI, render.yaml, DEPLOY) verified free of removed-route references (guard test); docs-generator present-tense upload/CSV/session prose corrected; docker example tags → `latest`. Weekly automation needs no changes. | `scripts/generate_submission_docs.py`, `DEPLOY.md`, `README_LEVEL376.md` |
-| **3.77 — HTML Cache-Control** | HTML pages now send `private, no-cache` (API/healthz stay `no-store`) so shared caches can't serve stale per-request result pages. OpenAQ pagination parallelisation investigated and rejected with reason (pacing lock makes it a pessimization). | `app.py`, `README_LEVEL377.md` |
-| **3.78 — CDN subresource integrity** | All four unpkg Leaflet/MarkerCluster assets (pinned versions) now carry sha384 SRI hashes computed from the exact CDN bytes + `crossorigin=anonymous`; a tampered CDN response is now refused by the browser. Browser-verified (map loads, zero integrity errors). | `templates/live.html`, `README_LEVEL378.md` |
-| **3.79 — Three-way theme (Light/Dark/Auto)** | Toggle now cycles Light→Dark→Auto with persistence; Auto follows OS changes live (pages + map basemap), labels are CSS-driven by `data-theme-mode` (no flash), and theme-color metas follow the resolved theme. Full cycle browser-verified. | `templates/base.html`, `templates/live.html`, `static/css/app.css`, `README_LEVEL379.md` |
-| **3.80 — CSP script nonces** | `script-src` drops `'unsafe-inline'` for a per-request nonce carried by all three inline scripts (theme init/toggle/map init); styles keep unsafe-inline for Leaflet's inline styles. Browser-verified: all inline scripts execute, zero CSP errors. | `app.py`, `templates/base.html`, `templates/live.html`, `README_LEVEL380.md` |
-| **3.81 — Bounded upstream timeouts + forced colors** | Open-Meteo request-path timeouts cut 60s→15s (dashboard pair), 90s→20s (live-frame histories), 120s→15s (ERA5 weather) so a hung upstream degrades gracefully instead of stalling the single worker past proxy timeouts; `@media (forced-colors)` keeps structure visible in Windows High Contrast. | `forecasting/live.py`, `forecasting/live_forecast.py`, `forecasting/data.py`, `static/css/app.css`, `README_LEVEL381.md` |
-| **3.82 — Snapshot weather overlap + OpenAQ timeout** | `build_snapshot_frame` starts the ERA5 fetch (dates from a cheap raw slice) before aggregation and collects after — measured aggregation 0.6–0.9s vs weather 0.7s, so cold snapshot forecasts save ~0.7s; OpenAQ client timeout 90s→30s. | `forecasting/live_forecast.py`, `forecasting/openaq.py`, `README_LEVEL382.md` |
-| **3.83 — Ranked forecast table cached** | The all-cities ranking (identical per mode+horizon within a process) is now cached instead of recomputed per POST: warm dataset forecasts 2,070ms → 32ms measured. Home lookup form preselects Delhi. | `app.py`, `templates/index.html`, `README_LEVEL383.md` |
-| **3.84 — Symbol theme toggle** | Toggle shows SVG glyphs instead of names: sun (Light), moon (Dark), monitor (Auto) — currentColor strokes, CSS mode switching unchanged; aria-label + tooltip carry the mode name. Lighthouse stays 100/100/100. | `templates/base.html`, `static/css/app.css`, `README_LEVEL384.md` |
-| **3.85 — Worldwide detection** | Any city/town/village (or lat,lon) can now be looked up: geocoding → OpenAQ measured stations combined by a new inverse-distance-weighted algorithm → CAMS fallback, same NAQI + city-blind ML scoring. New lookup form + `?place=` API param; Detect city is free text. Live-checked London/Corris/mid-Atlantic (OpenAQ key currently 401 quota — falls back gracefully). | `forecasting/geo.py`, `forecasting/lookup.py`, `app.py`, `README_LEVEL385.md` |
-| **3.86 — Worldwide forecast** | Live (CAMS) and OpenAQ forecast modes now accept any place via geocoded coordinates (page Place field + API `?place=`), reusing the pooled/blended forecast models on global origins. Dataset/snapshot stay India-trained and are rejected for worldwide places with a clear message. Live-checked London (76.2 Satisfactory) and Corris village (42.7 Good). | `forecasting/live_forecast.py`, `forecasting/openaq.py`, `app.py`, `README_LEVEL386.md` |
-| **3.87 — Worldwide live dashboard** | `/live?place=` geocodes any place for the weather/CAMS dashboard, 7-day chart and nearby OpenAQ stations (coords fetchers + SWR latest-table generalised); 10-city overview table/map unchanged. Live-checked London and Corris village dashboards. | `forecasting/live.py`, `forecasting/openaq.py`, `app.py`, `templates/live.html`, `README_LEVEL387.md` |
-| **3.88 — Place marker on dashboard map** | The geocoded place joins the overview map with its live PM2.5/temp popup and fitBounds spans it (London pin + clustered Indian cities verified by screenshot). | `app.py`, `README_LEVEL388.md` |
-| **3.89 — Friendly OpenAQ auth error + weekly pre-flight** | Dashboard OpenAQ failures with 401/403 now show "key rejected / quota exhausted — check OPENAQ_API_KEY" instead of a raw HTTP error (key is currently 401ing). Pre-flight for tomorrow's first unattended weekly run: script parses clean, venv present, task Ready for Mon 2026-12-14 07:00. | `app.py`, `README_LEVEL389.md` |
-| **3.90 — Global IDW location cap** | Worldwide OpenAQ lookup fetches only the 4 nearest locations (far stations carry negligible 1/d² weight), halving worst-case paced-fetch latency vs the 8-location median path. Key still 401 at ship time — measured path unit-proven, CAMS fallback live. | `forecasting/lookup.py`, `README_LEVEL390.md` |
-| **3.91 — US EPA AQI on worldwide results** | New `aqi_us` module: EPA AQI from daily medians with the verified May-2024 PM2.5 breakpoints, EPA truncation rules, and µg/m³→ppm/ppb conversions — shown alongside NAQI on global lookups (London live: NAQI 44 vs US AQI 38). | `forecasting/aqi_us.py`, `forecasting/lookup.py`, `README_LEVEL391.md` |
+| **Lookup** | Measured air quality for a city + date (India, or anywhere) | "How bad was the air yesterday?" |
+| **Detect** | Predict the AQI category from pollutant readings you type/paste | Sensors, homework, hypotheticals |
+| **Forecast** | AQI prediction 1–168 hours ahead, with an 80% interval and ranked city table | Planning the week |
+| **Live Dashboard** | Live weather, model air quality, station map and measured stations | Right now, where you are |
+| **JSON API** | The same answers as machine-readable data | Apps, scripts, research |
 
-Full details, verified result tables, and limitations per level:
-`CODE/MODIFIED_CODE/README_LEVEL1.md`, `README_LEVEL2.md`, `README_LEVEL3.md`, `README_LEVEL35.md`
-(and the original audit/upgrade plan in `UPGRADE_PLAN.md`).
+There is deliberately no account, no uploads, and no clutter — just those
+four pages, plus a theme button (sun / moon / monitor icons, top right).
 
-## Quick start
+## Step-by-step guides
+
+### 1. Look up air quality for any place — Lookup page
+
+**For places in India**
+
+1. Choose a city (283 cities for the measured snapshot week) and a date.
+2. Press **Get Air Quality**.
+3. Read the big number and category, the severity meter (0–500), the dominant
+   pollutant, a health advisory, and the source label underneath — it always
+   says whether the numbers are *measured* or *modelled*.
+
+**For anywhere else in the world**
+
+1. In the **"Anywhere in the world"** box, type a city, town or village name
+   (e.g. `London`, `Corris`), or raw coordinates like `51.5007,-0.1246`.
+2. Pick a date and search.
+3. You'll get the Indian NAQI grade **and** a US EPA AQI beside it, the
+   nearest-station distance when stations were used, and the weather.
+
+Under the hood, lookup tries sources in order and labels the winner:
+CPCB measured snapshot (India, snapshot week) → nearby OpenAQ ground stations
+(distance-weighted) → the global CAMS air-quality model.
+
+### 2. Understand your result
+
+AQI is the worst pollutant sub-index, scaled 0–500 (Indian NAQI):
+
+| AQI range | Category | Plain-English advice |
+|---|---|---|
+| 0–50 | **Good** | Air is acceptable — enjoy the outdoors. |
+| 51–100 | **Satisfactory** | Sensitive people should avoid long, hard outdoor exertion. |
+| 101–200 | **Moderate** | Lung/heart conditions, children and elderly: limit exertion. |
+| 201–300 | **Poor** | Sensitive groups stay in; wear an N95 if you must go out. |
+| 301–400 | **Very Poor** | Avoid outdoor exertion; windows closed. |
+| 401–500 | **Severe** | Stay indoors, windows closed, purifier if you have one. |
+
+On the Forecast page you can also pick a health profile (asthma, heart,
+elderly, children) and the advice is personalised.
+
+### 3. Detect the category from your own readings — Detect page
+
+1. Type any city name (start typing — Indian cities are suggested, anything
+   else works too).
+2. Enter the pollutant concentrations you measured (units are shown next to
+   each field; CO is mg/m³, everything else µg/m³).
+3. Press **Predict** — you get the category plus the model's confidence.
+
+PM2.5 is deliberately **not** asked for: in the training data the official
+category is computed *from* PM2.5, so feeding it in would let the model cheat
+instead of learn. It estimates the grade from PM10 and the gases instead.
+(The Lookup page still shows you measured PM2.5 whenever stations report it.)
+
+### 4. Forecast the coming week — Forecast page
+
+Pick a city (or a worldwide **Place**), a horizon (**+1h, +24h, +72h, +168h**),
+a health profile, and a data mode:
+
+| Mode | Origin | Use it when… |
+|---|---|---|
+| **Dataset** | Last hour of the 2017–2023 CPCB training data | You want the long-history behaviour (130 cities) |
+| **Snapshot** | Last hour of the measured Jan-2026 CPCB week (283 cities) | You want the freshest *measured* origin |
+| **Live** | Right now, from the CAMS model (~45 km grid) | You want today — experimental, labelled as such |
+| **OpenAQ** | Live ground stations near the city | You want measured stations (needs the server's API key) |
+
+You'll get the predicted AQI and category, a chart, a ranked table of
+cities, and — for measured modes — an **80% prediction interval**: in honest
+past hold-out tests, about 8 in 10 similar forecasts landed inside it. The
+page always shows the honest caveat for each mode; the CAMS "live" mode
+intentionally shows no interval, because putting a confidence band on a
+model-of-a-model would mislead.
+
+Worldwide places support the **Live** and **OpenAQ** modes. Dataset/Snapshot
+models are trained on Indian data and say so if you try them elsewhere.
+
+### 5. Live Dashboard
+
+- Pick one of the 10 dashboard cities from the dropdown, **or** type any
+  place worldwide into the Place field.
+- Current weather + CAMS air quality cards, a 7-day PM2.5 chart (model —
+  labelled), a world map with clustered station pins (your place gets its
+  own marker and popup), the all-cities table, live OpenAQ stations near
+  you, and — for Indian cities — the measured CPCB snapshot card.
+
+### 6. Themes and printing
+
+- The icon button (top right) cycles **sun = Light → moon = Dark →
+  monitor = Auto**. Auto follows your device's appearance and updates live,
+  including the map. Hovering shows the current mode as a tooltip.
+- Press **Ctrl/Cmd+P** on any result page to print a clean report — menus,
+  forms and the map are hidden and the page prints light-on-white even from
+  dark mode.
+
+## API for developers
+
+Base URL (live): `https://smart-air-pollution-detection.onrender.com`.
+Everything is JSON, no key required.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /healthz` | Status + app level + artifact checks |
+| `GET /api/v1/cities` | City lists the app knows |
+| `GET /api/v1/lookup?city=Delhi&date=2026-01-01` | India lookup report |
+| `GET /api/v1/lookup?place=London&date=2026-01-01` | Worldwide lookup report |
+| `POST /api/v1/predict` | Grade one set of readings (JSON body, see below) |
+| `GET /api/v1/forecast?city=Delhi&horizon=24&mode=snapshot` | Forecast for an Indian city |
+| `GET /api/v1/forecast?place=London&mode=live&horizon=24` | Forecast for any place |
+
+```bash
+curl "https://smart-air-pollution-detection.onrender.com/api/v1/lookup?place=London&date=2026-01-01"
+curl "https://smart-air-pollution-detection.onrender.com/api/v1/forecast?city=Delhi&horizon=24&mode=snapshot"
+curl -X POST https://smart-air-pollution-detection.onrender.com/api/v1/predict \
+  -H "Content-Type: application/json" \
+  -d '{"city":"Delhi","date":"2026-01-01","PM10":180,"NO":20,"NO2":90,"NOx":110,
+       "NH3":15,"CO":2.5,"SO2":30,"O3":40,"Benzene":3,"Toluene":8,"Xylene":2}'
+```
+
+Errors are explicit JSON: `400` lists every invalid field, `404` means no
+data source has that place/date, `502` means an upstream source couldn't be
+built, `503` means the model isn't on the server.
+
+## Run it on your own computer
+
+You need Python 3.12. From this repo:
 
 ```powershell
 cd CODE\MODIFIED_CODE
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python app.py        # http://127.0.0.1:5000  ( /prediction · /forecast · /live )
-# Dev convenience (auto-reload + debugger):  $env:FLASK_DEBUG=1; python app.py
+python app.py          # http://127.0.0.1:5000
 ```
 
-Or with Docker (verified, Gunicorn): `docker build -t smart-air-pollution:level38 .` then
-`docker run -d -p 5000:5000 --env-file .env smart-air-pollution:level38`.
+(macOS/Linux: `source .venv/bin/activate` instead of the Activate.ps1 line.)
 
-## Deploy
+Optional: put `OPENAQ_API_KEY=…` in `CODE/MODIFIED_CODE/.env` (see live
+templates) to enable measured OpenAQ stations worldwide. Without it, lookup
+and the dashboard fall back to the CPCB snapshot / CAMS model and say so.
 
-One-click free deploy via the included Render Blueprint (`render.yaml`) — see **[DEPLOY.md](DEPLOY.md)**
-(Render steps, Fly.io alternative, Docker-anywhere; set `OPENAQ_API_KEY` in the platform dashboard).
+With Docker (Gunicorn, verified):
 
-**Live:** https://smart-air-pollution-detection.onrender.com (Render free tier — sleeps when idle,
-first request after wake takes ~30–60s. Set `OPENAQ_API_KEY` in the service's Environment tab to enable
-live OpenAQ stations; see `README_LEVEL322.md`.)
+```powershell
+cd CODE\MODIFIED_CODE
+docker build -t smart-air-pollution:latest .
+docker run -d -p 5000:5000 --env-file .env smart-air-pollution:latest
+```
 
-Trained models are committed (`models/`, `models_forecast/`), so the app runs
-out of the box. To retrain: `python train.py --all` (Level 1) and
-`python -m forecasting.train_forecast --horizon 24` (Level 2; data downloads
-itself, cached under `data/`).
+To deploy your own copy free on Render (or Fly.io/Docker anywhere), follow
+**[DEPLOY.md](DEPLOY.md)** — it uses the included `render.yaml` Blueprint.
+Trained models are committed, so a fresh deploy works out of the box.
 
-## Data sources (all free, no API key)
+## Data sources, models, and honest limitations
 
-- **CPCB** hourly AQI + 15-minute snapshot via `Vonter/india-cpcb-aqi` (ODbL; originated from CPCB repositories)
-- **Open-Meteo** archive/forecast APIs (ERA5 weather; CAMS air-quality model — always labelled as model output, never as station measurements)
-- Original daily dataset (2015–2019, 26 cities) in `CODE/Dataset/`
+- **CPCB snapshot (measured)** — one week, 2025-12-25 → 2026-01-01, 283
+  Indian cities. Superb for that week; it is not live telemetry and the
+  pages label it as such.
+- **OpenAQ (measured)** — live ground stations worldwide, combined by
+  distance weighting for arbitrary places. Needs the server's free API key.
+- **CAMS (model)** — Copernicus air-quality model via Open-Meteo, covering
+  the whole planet on a ~45 km grid. Useful everywhere, but it is *model
+  output, not a street-level measurement* (vs CPCB stations its correlation
+  is only ≈0.25) — every page labels it "model".
+- **ERA5/Open-Meteo weather** — historical and live weather for context.
+- **Detector** — a CatBoost classifier trained on CPCB daily data with a
+  proper time-based split; it is *city-blind* (pollutants only), which is
+  why it works for places it has never seen.
+- **Forecast** — pooled CatBoost models per horizon over 130 training
+  cities, blended 50/50 with persistence (the blend was the robust choice
+  across every regime evaluated), plus calibrated 80% intervals. Forecasts
+  get less certain the further out they go — that's what the interval is for.
 
-## Repository structure
+Original daily dataset (2015–2019, 26 cities) lives in `CODE/Dataset/`.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| "Could not find place" | Check the spelling, try a nearby bigger town, or enter coordinates like `51.5007,-0.1246`. |
+| "No air-quality data available" | Try a recent date — CAMS archive covers recent years, forecasts the next 7 days. Ocean/rural spots with no stations still get CAMS in most cases. |
+| Live page is slow the first time | Free-tier servers sleep; the first request wakes the app (and loads models). Later visits are cached for 30 minutes. |
+| OpenAQ card says the key is rejected/quota exhausted | Set a valid free `OPENAQ_API_KEY` (see Run locally). Everything else keeps working via CAMS. |
+| Theme seems stuck | Cycle the icon button to **Auto** (monitor) to follow your device, or pick sun/moon to force one. |
+| Forecast says choose a listed city (worldwide place) | Dataset/Snapshot are India-only — switch the mode to **Live** or **OpenAQ**. |
+
+## Project layout
 
 ```
-ABSTRACT/  BASE PAPER/  DOCUMENTATION/  PPT/  DEVELOPER REPORT/   (original project documents)
-CODE/
-  Dataset/                     original daily CSVs (2015-2019)
-  New air pollution data.ipynb original experiment notebook
-  MODIFIED_CODE/               the upgraded Flask app (Levels 1-3.5)
-    app.py  aqi.py  ml_pipeline.py  train.py
-    forecasting/               Level-2/3/3.5 data, features, training, live layer
-    notebooks/                 02 forecasting · 03 live dashboard · 04 live forecast · 05 extended+OpenAQ · 06 all-horizon extended · 07 full OpenAQ+prod · 08 blended · 09 chart+automation · 10 multi-city · 11 intervals · 12 evaluation matrix · 13 accumulation · 14 JSON API · 15 forecast API · 16 sessions · 17 Level-1 prospective · 18 snapshot intervals · 19 all-city stations · 20 OpenAQ intervals · 21 station accumulation · 22 lookup all cities · 23 city-blind detection · 24 all-cities forecast · 25 pooled quantiles · 26 snapshot skill
-    templates/  static/  models/  models_forecast/  data/
+CODE/MODIFIED_CODE/          the app (Flask)
+  app.py                     routes, API, security headers, theme/caching plumbing
+  aqi.py                     Indian NAQI computation + health advisories
+  forecasting/
+    geo.py                   place-name → coordinates resolver
+    lookup.py                location+date reports (India + worldwide, IDW)
+    aqi_us.py                US EPA AQI for worldwide results
+    live.py                  Open-Meteo/CAMS dashboard layer + SVG charts
+    live_forecast.py         forecast origin builders (snapshot/live)
+    openaq.py                OpenAQ v3 client (paced, cached, SWR)
+    features.py / blend.py   forecast features + persistence blending
+    train_forecast*.py       pooled model training
+  ml_pipeline.py             Level-1 detector training/preprocessing
+  train.py                   retrain the detector
+  templates/  static/        the five pages + design system (app.css)
+  models/  models_forecast/  trained artifacts (committed)
+  tests/                     unit tests (no network, no API key needed)
+scripts/weekly_update.ps1    weekly refresh: ingest → retrain → evaluate → test → push
 ```
+
+## Development
+
+```powershell
+cd CODE/MODIFIED_CODE
+.\.venv\Scripts\python.exe -m unittest discover -s tests   # full suite, all mocked/offline
+.\.venv\Scripts\python.exe -m ruff check .                 # lint (CI enforces it)
+```
+
+- Submission documents (abstract, documentation, PPT) regenerate from the
+  metrics artifacts with `python scripts/generate_submission_docs.py`.
+- The analysing notebooks live in `CODE/MODIFIED_CODE/notebooks/`
+  (02–26: forecasting, blending, intervals, APIs, worldwide expansion).
+- Every change lands as a numbered level with its own report in
+  `CODE/MODIFIED_CODE/README_LEVEL*.md`; the full changelog is in
+  **[LEVEL_HISTORY.md](LEVEL_HISTORY.md)**. The app reports its current
+  level at `GET /healthz`.
+
+## History in one paragraph
+
+Built from the 2018 IJETT base paper after a line-by-line audit found
+critical defects (fabricated PM2.5, target leakage, a shuffled time-series
+split, inverted output, a broken bundled environment). Level 1 fixes the
+detector; Level 2 adds hourly forecasting; Level 3 adds the live dashboard,
+the JSON API, per-visitor safety, and a public deployment — then expands
+coverage city-by-city across India and finally to *any place on Earth*, with
+themes and print support. The original documents are preserved in `ABSTRACT/`,
+`DOCUMENTATION/`, `BASE PAPER/`, `DEVELOPER REPORT/` and `PPT/`.
