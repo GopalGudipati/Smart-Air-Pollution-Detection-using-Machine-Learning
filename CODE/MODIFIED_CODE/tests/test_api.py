@@ -42,7 +42,7 @@ class TestHealthz(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.get_json()
             self.assertEqual(body["status"], "ok")
-            self.assertEqual(body["level"], "3.91")
+            self.assertEqual(body["level"], "3.92")
             self.assertIn("timestamp", body)
             self.assertIn("level1_model_present", body["artifacts"])
 
@@ -417,6 +417,22 @@ class TestForecastApi(unittest.TestCase):
 
 class TestRequestSizeLimit(unittest.TestCase):
     """Level 3.44 (kept at 3.66): oversize POST bodies get a friendly 413 (worker bound)."""
+
+    def test_unloadable_model_degrades_to_503(self):
+        # Level 3.92: a pickle needing an absent library (catboost in the
+        # light CI env) must 503 gracefully, never 500.
+        missing = Path("model_definitely_missing_xyz.joblib")
+        app_module._FORECAST_CACHE.pop(missing, None)
+        with mock.patch.object(app_module.joblib, "load",
+                               side_effect=ModuleNotFoundError("No module named 'catboost'")):
+            with self.assertRaises(app_module.ForecastUnavailable) as ctx:
+                app_module._load_cached_model(missing)
+            self.assertEqual(ctx.exception.status, 503)
+            self.assertNotIn(missing, app_module._FORECAST_CACHE)  # failure never cached
+        # Both saved paths unloadable -> None (the degradation predict relies on).
+        with mock.patch.object(app_module, "_load_cached_model",
+                               side_effect=app_module.ForecastUnavailable("x", status=503)):
+            self.assertIsNone(app_module.load_saved_pipeline())
 
     def test_oversize_request_rejected_413(self):
         resp = CLIENT.post("/prediction", data={"payload": "x" * (17 * 1024 * 1024)})

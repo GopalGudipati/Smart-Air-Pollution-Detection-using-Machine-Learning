@@ -163,6 +163,9 @@ What was fixed vs. the original TK123941 code:
 - Level 3.91: US EPA AQI alongside NAQI on worldwide results -- 2024 EPA
   breakpoints (verified against the Federal Register table) with EPA
   truncation rules and µg/m³->ppm/ppb conversions, from daily medians.
+- Level 3.92: CI fix -- model loading degrades gracefully (503) when the
+  pickle's library (catboost) is absent instead of 500ing; this was the
+  GitHub Actions test-job failure (light env never installs catboost).
 """
 import gzip
 import json
@@ -193,7 +196,7 @@ webapp = Flask(__name__)
 # Level 3.44 (kept at 3.66): bound every POST body on the 512 MB worker;
 # oversize requests get the friendly 413 handler below instead of a bare error.
 webapp.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-LEVEL_VERSION = "3.91"
+LEVEL_VERSION = "3.92"
 
 # Level 3.63: HSTS only on HTTPS deployments (same gate as Secure cookies).
 _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
@@ -215,18 +218,36 @@ def _inject_asset_version():
     return {"asset_version": LEVEL_VERSION, "nonce": nonce}
 
 
+class ForecastUnavailable(Exception):
+    """Model/forecast could not be served; str() is user-facing, .status the API HTTP code."""
+
+    def __init__(self, message, status=502):
+        super().__init__(message)
+        self.status = status
+
+
 def _load_cached_model(path):
     """Load a joblib pipeline into _FORECAST_CACHE, evicting oldest beyond 3 models.
 
     Render's free tier caps RAM at 512 MB and each unpickled CatBoost pipeline
     costs tens of MB; unbounded caching across horizons/modes OOM-killed the
     worker (observed 502s). Cap keeps at most the 3 most recent pipelines.
+
+    Level 3.92: a pickle whose classes need an absent library (e.g. CatBoost
+    in the light CI/production-light env) raises ForecastUnavailable(503)
+    instead of a raw ImportError 500.
     """
     if path not in _FORECAST_CACHE:
+        try:
+            loaded = joblib.load(path)
+        except (ImportError, ModuleNotFoundError) as exc:
+            raise ForecastUnavailable(
+                "Saved model could not be loaded on this server (missing ML library, e.g. catboost). "
+                "Install requirements.txt in the full environment.", status=503) from exc
         model_keys = [k for k in _FORECAST_CACHE if str(k).endswith(".joblib")]
         while len(model_keys) >= 3:
             del _FORECAST_CACHE[model_keys.pop(0)]
-        _FORECAST_CACHE[path] = joblib.load(path)
+        _FORECAST_CACHE[path] = loaded
     return _FORECAST_CACHE[path]
 
 
@@ -250,7 +271,10 @@ def load_saved_pipeline():
     # flow (per-visitor session pipelines) was removed with the Model page.
     for path in (LAST_MODEL, DEFAULT_MODEL):
         if path.exists():
-            return _load_cached_model(path)
+            try:
+                return _load_cached_model(path)
+            except ForecastUnavailable:
+                continue  # unloadable in this env: try the next saved file, else None
     return None
 
 
@@ -491,14 +515,6 @@ FORECAST_MODE_NOTES = {
     "live": "EXPERIMENTAL live mode: origin is the current hour; features are CAMS-model AQI (last 14 days, ~45 km grid) + live weather history. Validation vs CPCB over the snapshot week: correlation ~0.25, RMSE ~107-119 AQI (Delhi/Mumbai) -- indicative demo only, prefer snapshot mode for measured forecasts.",
     "openaq": "Measured ground stations via OpenAQ v3 (requires OPENAQ_API_KEY): last 14 days of hourly measurements near the city aggregated to city-hour median AQI + live weather history. Origin is the latest OpenAQ hour.",
 }
-
-
-class ForecastUnavailable(Exception):
-    """_run_forecast could not produce a forecast; str() is user-facing, .status the API HTTP code."""
-
-    def __init__(self, message, status=502):
-        super().__init__(message)
-        self.status = status
 
 
 def _run_forecast(city, mode, horizon, group="general", coords=None):
