@@ -178,6 +178,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from flask import Flask, Response, g, jsonify, render_template, request, url_for
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from aqi import CATEGORIES, HEALTH_ADVISORY, NAQI_POLLUTANTS, SENSITIVE_GROUPS, advisory_for, compute_aqi
 from ml_pipeline import FEATURES, NUMERIC_FEATURES
@@ -204,7 +205,12 @@ _HSTS_ENABLED = os.environ.get("FLASK_SECURE_COOKIES", "0") == "1"
 
 @webapp.before_request
 def _set_csp_nonce():
-    """Level 3.80: per-request CSP nonce for inline scripts (see _security_headers)."""
+    """Set a CSP nonce and reject oversized requests before route handling."""
+    max_length = webapp.config.get("MAX_CONTENT_LENGTH")
+    if max_length is not None and request.content_length is not None:
+        if request.content_length > max_length:
+            raise RequestEntityTooLarge()
+
     g.csp_nonce = secrets.token_hex(16)
 
 
